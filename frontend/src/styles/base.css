@@ -1,0 +1,19 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  color: var(--color-text);
+  background: var(--color-surface);
+  font: 16px/1.5 var(--font-sans);
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}

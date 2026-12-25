@@ -1,0 +1,170 @@
+# API contract
+
+The agreement between the Django backend and the React frontend. Change this file first, then the code.
+
+## Conventions
+
+- All paths start with `/api`. JSON in and out, `snake_case` keys, UTC ISO 8601 timestamps, UUID ids.
+- Login uses a Django session cookie. The app and the API share one origin, so there is no CORS and there are no tokens.
+- Owner requests that change data send `X-CSRFToken`, taken from the `csrftoken` cookie. Sign-up and login are CSRF-checked too.
+- Someone else's form returns `404`, the same as a missing one.
+- Every error has this shape. `errors` maps a field or question id to a message.
+
+```json
+{ "code": "invalid_answers", "message": "Some answers need attention.", "errors": { "<question_id>": "Please enter a valid email." } }
+```
+
+## Form document
+
+The draft is Tiptap JSON. The title is a separate field, not part of the document.
+
+```ts
+type FormDoc = { type: "doc"; content: Block[] };
+
+type Block =
+  | { type: "paragraph"; content?: Inline[] }
+  | { type: "heading"; attrs: { level: 1 | 2 | 3 }; content?: Inline[] }
+  | { type: "horizontalRule" }
+  | { type: "question"; attrs: QuestionAttrs; content?: PlainText[] }; // content is the question title
+
+type PlainText = { type: "text"; text: string };
+type Inline = (PlainText & { marks?: Mark[] }) | { type: "hardBreak" };
+type Mark =
+  | { type: "bold" | "italic" | "underline" }
+  | { type: "link"; attrs: { href: string } }; // http, https or mailto only
+
+type QuestionAttrs = {
+  id: string; // UUID, never changes, new on duplicate or paste
+  kind: "short_text" | "long_text" | "single_choice" | "checkboxes" | "number" | "email" | "date";
+  required: boolean; // true for new questions
+  placeholder: string; // "" for choices and date
+  options: { id: string; label: string }[]; // [] unless single_choice or checkboxes
+};
+```
+
+The server drops unknown attributes and rejects unknown block or mark types.
+The public page renders this JSON with React components, never as raw HTML.
+
+**Limits:** title 200 characters, document 256 KB, 100 questions, 50 options per question.
+
+## Answers
+
+Keyed by question id. Unanswered questions are left out.
+
+| Kind | Value | Rule |
+|---|---|---|
+| `short_text` | string | up to 500 characters |
+| `long_text` | string | up to 5,000 characters |
+| `email` | string | valid email |
+| `number` | number | finite |
+| `date` | string | `YYYY-MM-DD` |
+| `single_choice` | option id | must exist in that version |
+| `checkboxes` | list of option ids | must exist, no repeats |
+
+Text that is only spaces counts as empty.
+
+## Auth
+
+| Request | Body | Success | Errors |
+|---|---|---|---|
+| `GET /auth/me` | | `200 { user: User or null }`, also sets the CSRF cookie | |
+| `POST /auth/signup` | `{ email, password }` | `201 { user }`, logged in | `422 invalid_input` |
+| `POST /auth/login` | `{ email, password }` | `200 { user }` | `400 invalid_credentials`, `429 rate_limited` |
+| `POST /auth/logout` | | `204` | |
+
+`User = { id, email }`. Emails are compared without regard to case. Other owner endpoints return `401 not_authenticated` when logged out.
+
+## Forms
+
+```ts
+type FormSummary = {
+  id: string;
+  title: string; // "" shows as "Untitled"
+  status: "draft" | "published" | "closed";
+  public_id: string; // link is /f/<public_id>
+  response_count: number;
+  updated_at: string;
+};
+
+type FormDetail = FormSummary & {
+  draft_doc: FormDoc;
+  revision: number;
+  has_unpublished_changes: boolean;
+  published_at: string | null;
+};
+```
+
+| Request | Body | Success | Errors |
+|---|---|---|---|
+| `GET /forms` | | `200 { items: FormSummary[] }`, last edited first | |
+| `POST /forms` | | `201 FormDetail` | |
+| `GET /forms/:id` | | `200 FormDetail` | `404` |
+| `PATCH /forms/:id` | `{ revision, title?, draft_doc? }` | `200 { revision, updated_at, has_unpublished_changes }` | `409 stale_revision`, `422 invalid_document` |
+| `DELETE /forms/:id` | | `204`, also deletes its responses | `404` |
+| `POST /forms/:id/publish` | `{ revision }` | `200 FormDetail` | `409 stale_revision`, `422 invalid_form` |
+| `POST /forms/:id/availability` | `{ is_open: boolean }` | `200 FormDetail` | `409 not_published` |
+
+- **Autosave:** the client sends the last revision it received. If the draft changed elsewhere, the server saves nothing and returns `409`. The client then offers to reload.
+- **Publish checks:** at least one question, every question has a title, question ids are unique, and choice questions have at least one option with no blank or repeated labels.
+- **Publishing** freezes the title, the document and the question list as a new version. The public link never changes. A closed form stays closed.
+
+## Public form (no login)
+
+These endpoints ignore the session, so a logged-in owner is treated like any respondent.
+
+**`GET /public/forms/:public_id`**
+
+- `200 { status: "open", version_id, title, doc }`
+- `200 { status: "closed", title }`
+- `404` if missing, deleted or never published
+
+**`POST /public/forms/:public_id/submissions`**
+
+```json
+{ "version_id": "...", "token": "<UUID made when the page opens>", "answers": {}, "website": "" }
+```
+
+- `201 { "ok": true }` when saved. Sending the same `token` again returns `200 { "ok": true }` and saves nothing new.
+- `410 form_closed`, `422 invalid_answers`, `429 rate_limited`, `413` above 100 KB
+- `website` is a hidden trap field. If it is filled in, the server returns `201` and saves nothing.
+- Answers are checked against the version the person opened, even if the owner has published a newer one since.
+
+## Responses
+
+**`GET /forms/:id/responses?page=1`** (50 per page, newest first)
+
+```ts
+type ResponsesPage = {
+  columns: { question_id: string; title: string; kind: string; removed: boolean }[];
+  items: { id: string; submitted_at: string; answers: Record<string, string | number | string[]> }[];
+  total: number;
+  page: number;
+  page_size: number;
+};
+```
+
+- Choice answers arrive as labels, as they read in the version that was answered.
+- Columns follow the current published order. Questions that were removed but have a place in older versions come last with `removed: true`.
+
+**`DELETE /forms/:id/responses/:response_id`** returns `204`.
+
+**`GET /forms/:id/responses.csv`** downloads every response in UTF-8, with the same columns. Text cells that could run as spreadsheet formulas are escaped.
+
+## Data model
+
+| Table | Fields |
+|---|---|
+| `User` | id, email (unique, case-insensitive), password hash |
+| `Form` | id, owner, title, draft_doc, revision, public_id (random, unique), current_version (nullable), is_open, created_at, updated_at |
+| `FormVersion` | id, form, number, title, doc, questions, published_at. Unique on form + number. Never edited. |
+| `Submission` | id, form, version, token, answers, submitted_at. Unique on form + token. |
+
+## Frontend pages
+
+| Path | Page |
+|---|---|
+| `/login`, `/signup` | Log in, sign up |
+| `/` | My forms |
+| `/forms/:id/edit` | Editor, with preview as an overlay |
+| `/forms/:id/responses` | Responses |
+| `/f/:public_id` | Public form |

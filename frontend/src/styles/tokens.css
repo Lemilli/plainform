@@ -1,0 +1,17 @@
+/* Placeholder values. The approved design replaces these; components use only the variables. */
+:root {
+  --font-sans: system-ui, sans-serif;
+  --color-text: #22252a;
+  --color-text-muted: #646a73;
+  --color-placeholder: #767c85;
+  --color-surface: #ffffff;
+  --color-surface-hover: #f2f3f4;
+  --color-border: #d3d6da;
+  --color-accent: #1f6f54;
+  --color-accent-soft: #e3f0eb;
+  --color-on-accent: #ffffff;
+  --color-danger: #b3261e;
+  --radius: 6px;
+  --shadow-menu: 0 4px 16px rgb(0 0 0 / 12%), 0 0 0 1px rgb(0 0 0 / 8%);
+  --page-width: 700px;
+}

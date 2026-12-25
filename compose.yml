@@ -1,0 +1,43 @@
+# Development: `docker compose up`, then open http://localhost:5180
+name: plainform
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: plainform
+      POSTGRES_USER: plainform
+      POSTGRES_PASSWORD: local-only
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck:
+      test: pg_isready -U plainform
+      interval: 2s
+      retries: 20
+
+  api:
+    build: { context: ., target: dev }
+    entrypoint: ./entrypoint.sh
+    command: python manage.py runserver 0.0.0.0:8000
+    environment:
+      DEBUG: "1"
+      SECRET_KEY: local-development-only
+      DATABASE_URL: postgres://plainform:local-only@db:5432/plainform
+      ALLOWED_HOSTS: localhost,127.0.0.1,api
+    volumes: [./backend:/app]
+    ports: ["127.0.0.1:8010:8000"]
+    depends_on: { db: { condition: service_healthy } }
+
+  web:
+    image: node:24-alpine
+    working_dir: /app
+    command: sh -c "npm ci && npm run dev -- --host 0.0.0.0"
+    environment: { API_URL: "http://api:8000" }
+    volumes:
+      - ./frontend:/app
+      - node_modules:/app/node_modules
+    ports: ["127.0.0.1:5180:5180"]
+    depends_on: [api]
+
+volumes:
+  db:
+  node_modules:
