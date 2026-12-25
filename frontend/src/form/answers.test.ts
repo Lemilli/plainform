@@ -24,7 +24,8 @@ it("leaves out empty optional answers and reports empty required ones", () => {
 it("sends numbers as numbers and refuses anything else", () => {
   expect(readAnswers([q("number")], { number: " -1.50 " }).answers).toEqual({ number: -1.5 });
   expect(readAnswers([q("number")], { number: "0" }).answers).toEqual({ number: 0 });
-  for (const bad of ["1,5", "abc", "1e999", "0x10", "Infinity"]) {
+  expect(readAnswers([q("number")], { number: "1,5" }).answers).toEqual({ number: 1.5 });
+  for (const bad of ["1,500", "1,5,0", "abc", "1e999", "0x10", "Infinity", "12345678901234567890"]) {
     expect(readAnswers([q("number")], { number: bad }).errors).toEqual({ number: "Please enter a valid number." });
   }
 });

@@ -15,6 +15,7 @@ function setup(save: (patch: { revision: number; title?: string }) => Promise<Sa
     revision: 1,
     save: spy,
     isConflict: (error) => error === CONFLICT,
+    isLost: (error) => error instanceof Error && error.message === "offline",
     onStatus: (status) => statuses.push(status),
   });
   return { saver, spy, statuses };
@@ -84,4 +85,33 @@ it("stops retrying once the page is left", async () => {
   stop();
   await vi.advanceTimersByTimeAsync(60_000);
   expect(spy).toHaveBeenCalledTimes(1);
+});
+
+it("repeats a save without an answer exactly, then sends newer edits", async () => {
+  let online = false;
+  const { saver, spy, statuses } = setup(async ({ revision }) => {
+    if (!online) throw new Error("offline");
+    return result(revision + 1);
+  });
+  saver.change({ title: "first" });
+  await vi.advanceTimersByTimeAsync(800);
+  saver.change({ title: "second" });
+  online = true;
+  await vi.advanceTimersByTimeAsync(800);
+  expect(spy.mock.calls.slice(1)).toEqual([[{ title: "first", revision: 1 }], [{ title: "second", revision: 2 }]]);
+  expect(statuses.at(-1)).toBe("saved");
+  expect(saver.dirty).toBe(false);
+});
+
+it("does not repeat a refused save once the text was changed", async () => {
+  const { saver, spy } = setup(async ({ revision, title }) => {
+    if (title === "bad") throw new Error("refused");
+    return result(revision + 1);
+  });
+  saver.change({ title: "bad" });
+  await vi.advanceTimersByTimeAsync(800);
+  saver.change({ title: "good" });
+  await vi.advanceTimersByTimeAsync(800);
+  expect(spy).toHaveBeenLastCalledWith({ title: "good", revision: 1 });
+  expect(saver.revision).toBe(2);
 });

@@ -1,5 +1,13 @@
-import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { createBrowserRouter, Link, Navigate, Outlet, RouterProvider, useLocation } from "react-router";
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import {
+  createBrowserRouter,
+  Link,
+  Navigate,
+  Outlet,
+  type RouteObject,
+  RouterProvider,
+  useLocation,
+} from "react-router";
 import { ApiError, api } from "./api/client";
 import { AuthPage } from "./pages/AuthPage";
 import { FormsPage } from "./pages/FormsPage";
@@ -7,7 +15,20 @@ import { ResponsesPage } from "./pages/ResponsesPage";
 import { PublicFormPage } from "./pages/PublicFormPage";
 import { Message } from "./ui/Message";
 
-const queryClient = new QueryClient({
+/** When the session has ended, forget the user. RequireUser then shows the login page. */
+function onError(error: Error) {
+  if (error instanceof ApiError && error.code === "not_authenticated") {
+    queryClient.setQueryData(["me"], { user: null, demo_available: false });
+    void queryClient.invalidateQueries({ queryKey: ["me"] });
+  }
+}
+
+const queryClient: QueryClient = new QueryClient({
+  queryCache: new QueryCache({ onError }),
+  mutationCache: new MutationCache({
+    // The editor stays open, because leaving it would lose unsaved text.
+    onError: (error, _variables, _result, mutation) => !mutation.meta?.keepPage && onError(error),
+  }),
   defaultOptions: {
     queries: {
       staleTime: 10_000,
@@ -35,7 +56,19 @@ function RequireUser() {
   return <Outlet />;
 }
 
-const router = createBrowserRouter([
+/** Shown when a page crashes, or when an update replaced files that an open page still needs. */
+function PageError() {
+  return (
+    <Message title="Something went wrong">
+      <p>Reload the page to continue. If you were editing a form, everything up to the last save is safe.</p>
+      <button type="button" className="btn btn--primary" onClick={() => window.location.reload()}>
+        Reload
+      </button>
+    </Message>
+  );
+}
+
+const pages: RouteObject[] = [
   { path: "/f/:publicId", element: <PublicFormPage /> },
   { path: "/login", element: <AuthPage key="login" mode="login" /> },
   { path: "/signup", element: <AuthPage key="signup" mode="signup" /> },
@@ -61,7 +94,9 @@ const router = createBrowserRouter([
       </Message>
     ),
   },
-]);
+];
+
+const router = createBrowserRouter([{ errorElement: <PageError />, children: pages }]);
 
 export function App() {
   return (

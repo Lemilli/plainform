@@ -59,6 +59,13 @@ def check_revision(form: Form, revision: int) -> None:
         raise ApiError(409, "stale_revision", "This form was changed somewhere else.")
 
 
+def is_repeated_save(form: Form, revision: int, changes: dict) -> bool:
+    """True when this save already went through but its reply never reached the browser."""
+    if not changes or form.revision != revision + 1:
+        return False
+    return all(getattr(form, name) == value for name, value in changes.items())
+
+
 class FormListView(APIView):
     def get(self, request):
         forms = with_response_count(request.user.forms).defer("draft_doc")
@@ -87,12 +94,13 @@ class FormView(APIView):
 
         with transaction.atomic():
             form = lock_form(request, form_id)
-            check_revision(form, revision)
-            for name, value in changes.items():
-                setattr(form, name, value)
-            form.revision += 1
-            form.updated_at = timezone.now()
-            form.save(update_fields=[*changes, "revision", "updated_at"])
+            if not is_repeated_save(form, revision, changes):
+                check_revision(form, revision)
+                for name, value in changes.items():
+                    setattr(form, name, value)
+                form.revision += 1
+                form.updated_at = timezone.now()
+                form.save(update_fields=[*changes, "revision", "updated_at"])
 
         return Response(
             {

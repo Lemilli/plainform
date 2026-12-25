@@ -17,6 +17,7 @@ export function ShareDialog({ form, justPublished, onChange, onClose }: Props) {
   const queryClient = useQueryClient();
   const isOpen = form.status === "published";
   const availability = useMutation({
+    meta: { keepPage: true },
     mutationFn: () => api.setAvailability(form.id, !isOpen),
     onSuccess: (updated) => {
       onChange(updated);

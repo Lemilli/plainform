@@ -70,8 +70,8 @@ Three decisions shape most of the code:
 | `SECRET_KEY` | Required. A long random value. |
 | `DATABASE_URL` | Required. A PostgreSQL address. |
 | `ALLOWED_HOSTS` | Host names, separated by commas. |
-| `BEHIND_PROXY` | Set to `1` when the host ends HTTPS in front of the app. |
-| `PROXY_COUNT` | How many proxies the host has in front of the app. Default `1`. |
+| `BEHIND_PROXY` | Set to `1` when the host ends HTTPS in front of the app, as most platforms do. Without it, login and saving fail there. |
+| `PROXY_COUNT` | How many addresses the host adds to `X-Forwarded-For`. Default `1`. If it is wrong, visitors share one rate limit. |
 | `DEMO_EMAIL`, `DEMO_PASSWORD` | Creates the demo account with sample forms on start. |
 | `SECURE_COOKIES` | On by default. Set to `0` only for plain HTTP on your own machine. |
 | `PORT` | Default `8000`. |

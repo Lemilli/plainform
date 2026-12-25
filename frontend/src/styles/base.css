@@ -28,9 +28,12 @@ body {
 #root {
   min-height: 100vh;
 }
-:root :is(a, button, input, textarea, [tabindex]):focus-visible {
+:root :is(a, button, input, textarea):focus-visible {
   outline: var(--focus-ring);
   outline-offset: var(--focus-offset);
+}
+h1[tabindex="-1"]:focus {
+  outline: none;
 }
 .table tbody tr:hover :is(th, td) {
   background: var(--color-surface-quiet);

@@ -1,12 +1,24 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 
-/** A page that only says something: thank you, closed, not found, failed to load. */
-export function Message({ form, title, children }: { form?: string; title: string; children: ReactNode }) {
+type Props = { form?: string; title: string; announce?: boolean; children: ReactNode };
+
+/**
+ * A page that only says something: thank you, closed, not found, failed to load. Set `announce`
+ * when it replaces what the person was using, so that screen readers read it out.
+ */
+export function Message({ form, title, announce, children }: Props) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (announce) heading.current?.focus();
+  }, [announce]);
+
   return (
     <main className="page">
       <div className="message">
         {form && <p className="message__form">{form}</p>}
-        <h1 className="page__title">{title}</h1>
+        <h1 className="page__title" ref={heading} tabIndex={-1}>
+          {title}
+        </h1>
         {children}
       </div>
     </main>

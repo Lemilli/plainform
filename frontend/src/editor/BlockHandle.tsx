@@ -157,7 +157,7 @@ export function BlockHandle({ editor, frame }: { editor: Editor; frame: RefObjec
         </Popover>
       )}
       {open === "menu" && grip.current && (
-        <Popover className="menu menu--handle" anchor={grip.current} onClose={close}>
+        <Popover className="menu menu--handle" takeFocus anchor={grip.current} onClose={close}>
           <BlockMenu
             question={isQuestion ? attrs : null}
             currentItem={currentItem}
@@ -231,8 +231,6 @@ type BlockMenuProps = {
 
 function BlockMenu({ question, currentItem, onRequired, onTurnInto, onDuplicate, onDelete }: BlockMenuProps) {
   const [choosing, setChoosing] = useState(false);
-  const menu = useRef<HTMLDivElement>(null);
-  useEffect(() => menu.current?.querySelector("button")?.focus(), []);
 
   const onKeyDown = (event: KeyboardEvent) => {
     const list = (event.target as HTMLElement).closest('[role="menu"]');
@@ -244,7 +242,7 @@ function BlockMenu({ question, currentItem, onRequired, onTurnInto, onDuplicate,
   };
 
   return (
-    <div role="menu" aria-label="Block options" ref={menu} onKeyDown={onKeyDown}>
+    <div role="menu" aria-label="Block options" onKeyDown={onKeyDown}>
       {question && (
         <button
           type="button"

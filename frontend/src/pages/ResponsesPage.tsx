@@ -14,8 +14,7 @@ import { ShareDialog } from "../ui/ShareDialog";
 const show = (value: AnswerValue | undefined) => {
   if (Array.isArray(value)) return value.join(", ");
   // Goes by the value, not the column: a question may have been another kind when it was answered.
-  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) return formatDay(value);
-  return String(value ?? "");
+  return typeof value === "string" ? formatDay(value) : String(value ?? "");
 };
 
 export function ResponsesPage() {
@@ -26,7 +25,7 @@ export function ResponsesPage() {
   const [sharing, setSharing] = useState(false);
   // Not the editor's key: the editor must always start from the latest draft.
   const formKey = ["form-info", id];
-  const form = useQuery({ queryKey: formKey, queryFn: () => api.getForm(id) });
+  const form = useQuery({ queryKey: formKey, queryFn: () => api.getForm(id), staleTime: 0 });
   const responses = useQuery({
     queryKey: ["responses", id, page],
     queryFn: () => api.listResponses(id, page),

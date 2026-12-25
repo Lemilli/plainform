@@ -40,14 +40,14 @@ export function PublicFormPage() {
   if (!form) return null;
   if (done) {
     return (
-      <Message form={form.title} title="Thank you">
+      <Message form={form.title} title="Thank you" announce>
         <p>Your answers have been sent.</p>
       </Message>
     );
   }
   if (closed || form.status === "closed") {
     return (
-      <Message form={form.title} title="This form is closed">
+      <Message form={form.title} title="This form is closed" announce={closed}>
         <p>It isn't accepting answers any more.</p>
       </Message>
     );

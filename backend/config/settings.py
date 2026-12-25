@@ -39,7 +39,12 @@ ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
 TEMPLATES = [{"BACKEND": "django.template.backends.django.DjangoTemplates", "APP_DIRS": True}]
 
-DATABASES = {"default": dj_database_url.config(env="DATABASE_URL", conn_max_age=60)}
+DATABASES = {
+    # Pooled addresses, such as Neon's, do not support server-side cursors.
+    "default": dj_database_url.config(
+        env="DATABASE_URL", conn_max_age=60, disable_server_side_cursors=True
+    )
+}
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 AUTH_USER_MODEL = "accounts.User"

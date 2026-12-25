@@ -181,7 +181,7 @@ function FormRow({ form, onDelete }: { form: FormSummary; onDelete: () => void }
           <Ellipsis className="icon" aria-hidden />
         </button>
         {open && button.current && (
-          <Popover className="menu" anchor={button.current} placement="bottom-end" onClose={close}>
+          <Popover className="menu" anchor={button.current} placement="bottom-end" takeFocus onClose={close}>
             {form.status !== "draft" && (
               <>
                 <button

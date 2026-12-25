@@ -122,6 +122,31 @@ describe("block operations", () => {
   });
 });
 
+describe("typing in a question title", () => {
+  const type = (text: string) => {
+    for (const char of text) {
+      const { from, to } = editor.state.selection;
+      const { view } = editor;
+      const handled = view.someProp("handleTextInput", (f) => f(view, from, to, char, () => view.state.tr));
+      if (!handled) view.dispatch(view.state.tr.insertText(char, from, to));
+    }
+  };
+
+  it.each(["# of guests", "--- rules", "**all** of them"])("keeps the question for %j", (text) => {
+    open({ ...question("q1", "x"), content: [] });
+    editor.commands.setTextSelection(1);
+    type(text);
+    expect(blocks()).toMatchObject([{ type: "question", attrs: { id: "q1" }, content: [{ text }] }]);
+  });
+
+  it("still makes headings from ordinary text", () => {
+    open(paragraph());
+    editor.commands.setTextSelection(1);
+    type("# Hello");
+    expect(blocks()).toMatchObject([{ type: "heading", attrs: { level: 1 }, content: [{ text: "Hello" }] }]);
+  });
+});
+
 describe("copy and paste", () => {
   it("restores a question from its own HTML and ignores a broken one", () => {
     open(question("q1", "Size", { kind: "single_choice", options: [{ id: "a", label: "S <b>" }] }));

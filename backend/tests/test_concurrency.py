@@ -1,5 +1,6 @@
 """Real simultaneous requests, each on its own database connection."""
 
+import itertools
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
@@ -47,11 +48,22 @@ def test_the_same_token(form):
     assert Submission.objects.count() == 1
 
 
-def test_the_same_revision(form):
+def test_different_saves_with_the_same_revision(form):
+    titles = itertools.count()
+
+    def save():
+        data = {"revision": 1, "title": f"Title {next(titles)}"}
+        return request_as(form.client.user, "PATCH", f"/forms/{form.id}", data)()
+
+    assert at_once(save) == [200] + [409] * (THREADS - 1)
+    assert Form.objects.get().revision == 2
+
+
+def test_the_same_save_repeated(form):
     data = {"revision": 1, "title": "x"}
     statuses = at_once(request_as(form.client.user, "PATCH", f"/forms/{form.id}", data))
-    assert statuses == [200] + [409] * (THREADS - 1)
-    assert Form.objects.get().revision == 2
+    assert statuses == [200] * THREADS
+    assert Form.objects.get().revision == 2  # saved once
 
 
 def test_publishing(form):

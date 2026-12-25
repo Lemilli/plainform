@@ -7,6 +7,8 @@ type Options = {
   revision: number;
   save: (patch: Draft & { revision: number }) => Promise<SaveResult>;
   isConflict: (error: unknown) => boolean;
+  /** True when the save may have gone through, because no clear answer came back. */
+  isLost: (error: unknown) => boolean;
   onStatus: (status: SaveStatus, error?: unknown) => void;
   onSaved?: (result: SaveResult) => void;
   delay?: number;
@@ -18,6 +20,8 @@ const RETRY_DELAYS = [2_000, 5_000, 15_000, 30_000];
 export class Autosaver {
   revision: number;
   private pending: Draft | null = null;
+  /** A save without an answer. It is repeated exactly, so the server can tell it was already done. */
+  private lost: Draft | null = null;
   private running: Promise<void> | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private failures = 0;
@@ -31,7 +35,7 @@ export class Autosaver {
   }
 
   get dirty() {
-    return this.pending !== null || this.running !== null;
+    return this.pending !== null || this.lost !== null || this.running !== null;
   }
 
   change(patch: Draft) {
@@ -53,7 +57,7 @@ export class Autosaver {
   /** Runs timers while the page is open. Returns the function that stops them. */
   start() {
     this.paused = false;
-    if (this.pending && !this.conflicted) this.schedule(0);
+    if ((this.pending || this.lost) && !this.conflicted) this.schedule(0);
     return () => {
       this.paused = true;
       clearTimeout(this.timer);
@@ -67,9 +71,10 @@ export class Autosaver {
   }
 
   private async run() {
-    while (this.pending) {
-      const patch = this.pending;
-      this.pending = null;
+    while (this.lost || this.pending) {
+      const patch = (this.lost ?? this.pending)!;
+      if (this.lost) this.lost = null;
+      else this.pending = null;
       this.options.onStatus("saving");
       try {
         const result = await this.options.save({ ...patch, revision: this.revision });
@@ -77,7 +82,8 @@ export class Autosaver {
         this.failures = 0;
         this.options.onSaved?.(result);
       } catch (error) {
-        this.pending = { ...patch, ...(this.pending as Draft | null) };
+        if (this.options.isLost(error)) this.lost = patch;
+        else this.pending = { ...patch, ...(this.pending as Draft | null) };
         if (this.options.isConflict(error)) {
           this.conflicted = true;
           this.options.onStatus("conflict");

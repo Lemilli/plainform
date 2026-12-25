@@ -47,7 +47,7 @@ function Editor({ initial, onReload }: { initial: FormDetail; onReload: () => vo
   const [preview, setPreview] = useState<{ title: string; doc: FormDoc; done: boolean } | null>(null);
   const [title, setTitle] = useState(initial.title);
   const [status, setStatus] = useState<SaveStatus>("saved");
-  const [refusal, setRefusal] = useState("");
+  const [refusal, setRefusal] = useState<ApiError | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [canPublish, setCanPublish] = useState(() => questionsIn(initial.draft_doc).length > 0);
   const [sharing, setSharing] = useState<"published" | "opened" | null>(null);
@@ -57,11 +57,12 @@ function Editor({ initial, onReload }: { initial: FormDetail; onReload: () => vo
         revision: initial.revision,
         save: (patch) => api.saveForm(initial.id, patch),
         isConflict: (error) => error instanceof ApiError && error.code === "stale_revision",
+        isLost: (error) => !(error instanceof ApiError) || error.status === 0 || error.status >= 500,
         onStatus: (next, error) => {
           setStatus(next);
           // Trying again helps with a lost connection, but not when the server refused the form.
           const refused = error instanceof ApiError && error.status >= 400 && error.status < 500;
-          setRefusal(refused ? error.message : "");
+          setRefusal(refused ? error : null);
         },
         onSaved: (result) => setForm((current) => ({ ...current, ...result })),
       }),
@@ -70,6 +71,7 @@ function Editor({ initial, onReload }: { initial: FormDetail; onReload: () => vo
   useEffect(() => saver.start(), [saver]);
 
   const publish = useMutation({
+    meta: { keepPage: true },
     mutationFn: async () => {
       setErrors({});
       await saver.flush();
@@ -86,6 +88,20 @@ function Editor({ initial, onReload }: { initial: FormDetail; onReload: () => vo
       setErrors(error.errors);
     },
   });
+
+  // Phones often close a page without warning. Being hidden is the last sure sign.
+  useEffect(() => {
+    const saveNow = () => document.hidden && void saver.flush().catch(() => {});
+    document.addEventListener("visibilitychange", saveNow);
+    return () => document.removeEventListener("visibilitychange", saveNow);
+  }, [saver]);
+
+  // Once saving works again, "can't reach the server" from a failed publish is out of date.
+  const { error: publishError, reset: resetPublish } = publish;
+  useEffect(() => {
+    if (status === "saved" && publishError instanceof ApiError && publishError.status === 0) resetPublish();
+    // Runs only when the status changes, not when publishing itself has just failed.
+  }, [status]);
 
   // Leaving the page saves first. If that fails, the person decides.
   const blocker = useBlocker(() => saver.dirty);
@@ -145,7 +161,7 @@ function Editor({ initial, onReload }: { initial: FormDetail; onReload: () => vo
             </button>
           </div>
           {preview.done ? (
-            <Message form={preview.title} title="Thank you">
+            <Message form={preview.title} title="Thank you" announce>
               <p>Your answers have been sent.</p>
             </Message>
           ) : (
@@ -208,7 +224,16 @@ function Editor({ initial, onReload }: { initial: FormDetail; onReload: () => vo
         {refusal && (
           <div className="notice notice--bar notice--error" role="alert">
             <CircleAlert className="icon" aria-hidden />
-            <p className="notice__text">Your last changes aren't saved. {refusal}</p>
+            <p className="notice__text">
+              Your last changes aren't saved.{" "}
+              {refusal.code === "not_authenticated" ? "You were logged out. Log in, then come back and retry." : refusal.message}
+            </p>
+            {refusal.code === "not_authenticated" && (
+              // In a new tab, because leaving this page would lose the changes.
+              <a className="btn" href="/login" target="_blank" rel="noreferrer">
+                Log in
+              </a>
+            )}
           </div>
         )}
         {publish.error && !refusal && status !== "conflict" && (problems > 0 || !isInvalidForm(publish.error)) && (

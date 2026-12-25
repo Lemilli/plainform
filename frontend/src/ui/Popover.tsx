@@ -9,11 +9,13 @@ type Props = {
   placement?: Placement;
   onClose: () => void;
   className?: string;
+  /** Moves focus to the first button on open, and back to the anchor on close. */
+  takeFocus?: boolean;
   children: ReactNode;
 };
 
 /** A floating panel. Closes on Escape and on a press outside of it. */
-export function Popover({ anchor, placement = "bottom-start", onClose, className = "", children }: Props) {
+export function Popover({ anchor, placement = "bottom-start", onClose, className = "", takeFocus, children }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   useEffect(() => {
@@ -40,6 +42,16 @@ export function Popover({ anchor, placement = "bottom-start", onClose, className
       }).then(({ x, y }) => Object.assign(panel.style, { left: `${x}px`, top: `${y}px` }));
     return autoUpdate(anchor, panel, place);
   }, [anchor, placement]);
+
+  useEffect(() => {
+    if (!takeFocus) return;
+    ref.current?.querySelector("button")?.focus({ preventScroll: true });
+    return () => {
+      // Unless an action has already moved the focus elsewhere.
+      const lost = !document.activeElement || document.activeElement === document.body;
+      if (lost && anchor instanceof HTMLElement) anchor.focus({ preventScroll: true });
+    };
+  }, [anchor, takeFocus]);
 
   useEffect(() => {
     const onPointerDown = (event: PointerEvent) => {

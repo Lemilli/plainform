@@ -108,6 +108,7 @@ type FormDetail = FormSummary & {
 | `POST /forms/:id/availability` | `{ is_open: boolean }` | `200 FormDetail` | `409 not_published` |
 
 - **Autosave:** the client sends the last revision it received. If the draft changed elsewhere, the server saves nothing and returns `409`. The client then offers to reload.
+- **Repeated save:** if a reply gets lost, the client sends exactly the same save again. The server recognises it by revision and content and answers `200` without saving twice.
 - **Publish checks:** at least one question, every question has a title, question ids are unique, and choice questions have at least one option with no blank or repeated labels.
 - `has_unpublished_changes` is false until the form is first published.
 - **Publishing** freezes the title, the document and the question list as a new version. The public link never changes. A closed form stays closed.

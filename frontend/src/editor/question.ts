@@ -71,7 +71,14 @@ export const Question = Node.create({
       return { node: $from.parent, pos: $from.before(), atStart: empty && $from.parentOffset === 0 };
     };
 
+    // Shortcuts that change the block type would replace the question.
+    const keepQuestion = () => titleAtCursor() !== null;
+
     return {
+      "Mod-Alt-0": keepQuestion,
+      "Mod-Alt-1": keepQuestion,
+      "Mod-Alt-2": keepQuestion,
+      "Mod-Alt-3": keepQuestion,
       Enter: () => {
         const title = titleAtCursor();
         if (!title) return false;
@@ -82,7 +89,7 @@ export const Question = Node.create({
         return true;
       },
       // A title is a single line.
-      "Shift-Enter": () => titleAtCursor() !== null,
+      "Shift-Enter": keepQuestion,
       Backspace: () => {
         const title = titleAtCursor();
         if (!title?.atStart) return false;

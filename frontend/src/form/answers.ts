@@ -19,6 +19,17 @@ const REQUIRED: Record<QuestionKind, string> = {
 export const questionsIn = (doc: FormDoc): QuestionAttrs[] =>
   doc.content.flatMap((block) => (block.type === "question" ? [block.attrs] : []));
 
+/**
+ * Many phones offer a comma as the only decimal sign, so "1,5" is read as 1.5. "1,500" could mean
+ * two different numbers, so it is refused, as are whole numbers too long to be stored exactly.
+ */
+function readNumber(text: string): number | null {
+  const value = /^[+-]?\d+,(\d{1,2}|\d{4,})$/.test(text) ? text.replace(",", ".") : text;
+  if (!/^[+-]?(\d+\.?\d*|\.\d+)$/.test(value)) return null;
+  const number = Number(value);
+  return Number.isFinite(number) && (!Number.isInteger(number) || Number.isSafeInteger(number)) ? number : null;
+}
+
 /** Turns input values into answers. The server checks everything again. */
 export function readAnswers(questions: QuestionAttrs[], values: Values) {
   const answers: Answers = {};
@@ -40,8 +51,8 @@ export function readAnswers(questions: QuestionAttrs[], values: Values) {
     } else if (kind === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
       errors[id] = "Please enter a valid email.";
     } else if (kind === "number") {
-      const number = /^[+-]?(\d+\.?\d*|\.\d+)$/.test(value) ? Number(value) : NaN;
-      if (Number.isFinite(number)) answers[id] = number;
+      const number = readNumber(value);
+      if (number !== null) answers[id] = number;
       else errors[id] = "Please enter a valid number.";
     } else {
       answers[id] = value;
