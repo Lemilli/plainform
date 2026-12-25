@@ -65,7 +65,9 @@ Three decisions shape most of the code:
 
 ## Deploy it
 
-[render.yaml](render.yaml) describes a free Render service. Create a Blueprint from this repository and enter the address of a PostgreSQL database when Render asks for `DATABASE_URL`. Render generates the other secrets. The demo password is then shown in the service's environment settings.
+[render.yaml](render.yaml) describes a free Render service with a free database. Create a Blueprint from this repository and Render sets up both, including the secrets. The demo password is then shown in the service's environment settings.
+
+Render's free database expires 30 days after it is created. To keep the data, upgrade it or point `DATABASE_URL` to another PostgreSQL server.
 
 ## Settings
 

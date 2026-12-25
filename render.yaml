@@ -1,5 +1,13 @@
-# Render Blueprint: one free web service built from the Dockerfile.
-# No secrets here. Render generates or asks for them, and keeps them.
+# Render Blueprint: one free web service built from the Dockerfile, and a free database.
+# No secrets here. Render generates them and keeps them.
+# A free Render database expires 30 days after it is created.
+databases:
+  - name: plainform-db
+    plan: free
+    region: frankfurt
+    databaseName: plainform
+    postgresMajorVersion: "17"
+
 services:
   - type: web
     name: plainform
@@ -11,8 +19,10 @@ services:
     envVars:
       - key: SECRET_KEY
         generateValue: true
-      - key: DATABASE_URL # PostgreSQL address, for example from Neon
-        sync: false
+      - key: DATABASE_URL
+        fromDatabase:
+          name: plainform-db
+          property: connectionString
       - key: BEHIND_PROXY
         value: "1"
       - key: DEMO_EMAIL
