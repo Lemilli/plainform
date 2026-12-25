@@ -6,9 +6,12 @@ import {
   Heading2,
   Heading3,
   type LucideIcon,
+  ListFilter,
   Mail,
   Minus,
+  SlidersHorizontal,
   SquareCheck,
+  Star,
   TextAlignStart,
   TextCursorInput,
   Type,
@@ -54,6 +57,9 @@ export const MENU_ITEMS: MenuItem[] = [
   question("long_text", "Long answer", TextAlignStart, "text area paragraph comment"),
   question("single_choice", "Multiple choice", CircleDot, "radio single select option one"),
   question("checkboxes", "Checkboxes", SquareCheck, "multi select options many"),
+  question("dropdown", "Dropdown", ListFilter, "select list menu choose"),
+  question("rating", "Rating", Star, "stars score review"),
+  question("scale", "Opinion scale", SlidersHorizontal, "nps linear likert 0 10 recommend"),
   question("number", "Number", Hash, "amount quantity integer"),
   question("email", "Email", Mail, "address contact"),
   question("date", "Date", Calendar, "day calendar"),
@@ -78,5 +84,7 @@ export function bestMatch(items: MenuItem[], query: string): number {
   return Math.max(0, items.findIndex((item) => item.label.toLowerCase().startsWith(wanted)));
 }
 
-export const hasOptions = (kind: QuestionKind) => kind === "single_choice" || kind === "checkboxes";
-export const hasPlaceholder = (kind: QuestionKind) => !hasOptions(kind) && kind !== "date";
+export const hasOptions = (kind: QuestionKind) =>
+  kind === "single_choice" || kind === "checkboxes" || kind === "dropdown";
+export const hasPlaceholder = (kind: QuestionKind) =>
+  kind === "short_text" || kind === "long_text" || kind === "email" || kind === "number";

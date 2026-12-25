@@ -10,9 +10,11 @@ MAX_DOCUMENT_BYTES = 256 * 1024
 MAX_QUESTIONS = 100
 MAX_OPTIONS = 50
 MAX_OPTION_ID_LENGTH = 64
+MAX_SCALE_LABEL_LENGTH = 60
 
-CHOICE_KINDS = {"single_choice", "checkboxes"}
-KINDS = CHOICE_KINDS | {"short_text", "long_text", "number", "email", "date"}
+CHOICE_KINDS = {"single_choice", "checkboxes", "dropdown"}
+PLACEHOLDER_KINDS = {"short_text", "long_text", "number", "email"}
+KINDS = CHOICE_KINDS | PLACEHOLDER_KINDS | {"date", "rating", "scale"}
 SIMPLE_MARKS = {"bold", "italic", "underline"}
 ALLOWED_LINK = re.compile(r"(https?://|mailto:)\S", re.IGNORECASE)
 
@@ -120,12 +122,29 @@ def _clean_question(block: dict) -> dict:
             "id": question_id,
             "kind": kind,
             "required": required,
-            "placeholder": "" if is_choice or kind == "date" else placeholder,
+            "placeholder": placeholder if kind in PLACEHOLDER_KINDS else "",
             "options": _clean_options(attrs.get("options")) if is_choice else [],
+            **(_clean_scale_labels(attrs) if kind == "scale" else {}),
         },
     }
     title = [{"type": "text", "text": _text(node)} for node in _list(block.get("content"))]
     return _with_content(clean, [node for node in title if node["text"]])
+
+
+def _clean_scale_labels(attrs: dict) -> dict:
+    """Leaves out blank labels, so that a missing and an empty label are the same document."""
+    clean = {}
+    for name in ("low_label", "high_label"):
+        label = attrs.get(name)
+        if label is None:
+            continue
+        if not isinstance(label, str):
+            raise invalid("A scale has an invalid label.")
+        if len(label) > MAX_SCALE_LABEL_LENGTH:
+            raise invalid(f"Scale labels can have up to {MAX_SCALE_LABEL_LENGTH} characters.")
+        if label.strip():
+            clean[name] = label
+    return clean
 
 
 def _is_uuid(value) -> bool:

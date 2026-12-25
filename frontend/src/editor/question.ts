@@ -20,6 +20,8 @@ function parseCopied(element: HTMLElement): QuestionAttrs | false {
       kind: raw.kind as QuestionKind,
       required: raw.required === true,
       placeholder: typeof raw.placeholder === "string" ? raw.placeholder : "",
+      low_label: typeof raw.low_label === "string" ? raw.low_label : "",
+      high_label: typeof raw.high_label === "string" ? raw.high_label : "",
       options: options
         .filter((o: unknown): o is { id: string; label: string } => {
           const option = o as { id?: unknown; label?: unknown } | null;
@@ -49,6 +51,8 @@ export const Question = Node.create({
       required: { default: true, rendered: false },
       placeholder: { default: "", rendered: false },
       options: { default: [], rendered: false },
+      low_label: { default: "", rendered: false },
+      high_label: { default: "", rendered: false },
     };
   },
 

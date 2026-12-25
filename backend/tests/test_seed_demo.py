@@ -4,6 +4,7 @@ from django.core.management import call_command
 from accounts.models import User
 from forms.answers import check_answers
 from forms.demo import SAMPLE_FORMS
+from forms.design import clean_design
 from forms.documents import clean_document, list_questions
 from forms.models import Form
 from tests.conftest import PASSWORD
@@ -21,6 +22,7 @@ def demo_env(monkeypatch, settings):
 def test_sample_content_is_valid(sample):
     doc = sample.document()
     assert clean_document(doc) == doc
+    assert clean_design(sample.design) == sample.design
     for _, answers in sample.responses:
         stored = sample.answers(answers)
         assert check_answers(list_questions(doc), stored) == (stored, {})
@@ -40,12 +42,28 @@ def test_creates_an_account_that_can_log_in(demo_env, visitor):
     assert visitor.send("POST", "/auth/login", data).status_code == 200
     items = visitor.send("GET", "/forms").json()["items"]
     assert [(item["title"], item["status"], item["response_count"]) for item in items] == [
-        ("Pottery workshop feedback", "published", 8),
+        ("Pottery workshop feedback", "published", 14),
         ("Glaze order", "draft", 0),
         ("Summer open day RSVP", "closed", 5),
     ]
     for item in items:
         assert visitor.send("GET", f"/forms/{item['id']}/responses").status_code == 200
+
+
+def test_samples_show_the_new_features(demo_env):
+    call_command("seed_demo")
+    pottery = Form.objects.get(title="Pottery workshop feedback")
+    questions = pottery.current_version.questions
+    assert [item["kind"] for item in questions[:3]] == ["short_text", "email", "rating"]
+    rating_id = questions[2]["id"]
+    ratings = [submission.answers[rating_id] for submission in pottery.submissions.all()]
+    assert len(ratings) == 14 and len(set(ratings)) > 2
+
+    rsvp = Form.objects.get(title="Summer open day RSVP")
+    assert rsvp.current_version.design == rsvp.design
+    assert rsvp.design["layout"] == "steps"
+    for name in ("accent", "background"):
+        assert rsvp.design[name] != pottery.design[name]
 
 
 def test_second_run_keeps_edits_and_restores_missing_forms(demo_env):

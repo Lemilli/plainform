@@ -33,13 +33,15 @@ class PublicFormView(APIView):
         form = published_form(public_id)
         version = form.current_version
         if not form.is_open:
-            return Response({"status": "closed", "title": version.title})
+            body = {"status": "closed", "title": version.title, "design": version.design}
+            return Response(body)
         return Response(
             {
                 "status": "open",
                 "version_id": version.id,
                 "title": version.title,
                 "doc": version.doc,
+                "design": version.design,
             }
         )
 

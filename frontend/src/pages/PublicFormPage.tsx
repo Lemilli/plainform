@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router";
 import { ApiError, api } from "../api/client";
+import { designClass } from "../design/design";
 import { FormFill } from "../form/FormFill";
 import { Message } from "../ui/Message";
 
@@ -40,24 +41,29 @@ export function PublicFormPage() {
   if (!form) return null;
   if (done) {
     return (
-      <Message form={form.title} title="Thank you" announce>
-        <p>Your answers have been sent.</p>
-      </Message>
+      <div className={`fill ${designClass(form.design)}`}>
+        <Message form={form.title} title="Thank you" announce>
+          <p>Your answers have been sent.</p>
+        </Message>
+      </div>
     );
   }
   if (closed || form.status === "closed") {
     return (
-      <Message form={form.title} title="This form is closed" announce={closed}>
-        <p>It isn't accepting answers any more.</p>
-      </Message>
+      <div className={`fill ${designClass(form.design)}`}>
+        <Message form={form.title} title="This form is closed" announce={closed}>
+          <p>It isn't accepting answers any more.</p>
+        </Message>
+      </div>
     );
   }
 
   return (
-    <main className="fill">
+    <main className={`fill ${designClass(form.design)}`}>
       <FormFill
         title={form.title}
         doc={form.doc}
+        layout={form.design.layout}
         onSubmit={async (answers, trap) => {
           try {
             await api.submitForm(publicId, { version_id: form.version_id, token, answers, website: trap });

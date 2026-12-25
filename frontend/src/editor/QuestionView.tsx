@@ -1,5 +1,5 @@
 import { NodeViewContent, type NodeViewProps, NodeViewWrapper } from "@tiptap/react";
-import { Calendar, Plus, X } from "lucide-react";
+import { Calendar, Plus, Star, X } from "lucide-react";
 import { type ClipboardEvent, createContext, type KeyboardEvent, useContext, useEffect, useRef } from "react";
 import type { ChoiceOption, QuestionAttrs, QuestionKind } from "../api/types";
 import { ErrorText } from "../ui/ErrorText";
@@ -87,6 +87,42 @@ export function QuestionView({ node, editor, getPos, updateAttributes, selected 
             <Calendar className="icon" aria-hidden />
           </div>
         )}
+        {question.kind === "rating" && (
+          <div className="rating is-static" aria-hidden>
+            {[1, 2, 3, 4, 5].map((stars) => (
+              <span className="rating__star" key={stars}>
+                <Star />
+              </span>
+            ))}
+          </div>
+        )}
+        {question.kind === "scale" && (
+          <div className="scale is-static">
+            <div className="scale__steps" aria-hidden>
+              {Array.from({ length: 11 }, (_, step) => (
+                <span className="scale__step" key={step}>
+                  {step}
+                </span>
+              ))}
+            </div>
+            <div className="scale__labels">
+              <BlockInput
+                value={question.low_label ?? ""}
+                maxLength={60}
+                placeholder="What 0 means"
+                aria-label="What 0 means"
+                onValue={(low_label) => updateAttributes({ low_label })}
+              />
+              <BlockInput
+                value={question.high_label ?? ""}
+                maxLength={60}
+                placeholder="What 10 means"
+                aria-label="What 10 means"
+                onValue={(high_label) => updateAttributes({ high_label })}
+              />
+            </div>
+          </div>
+        )}
         {error && <ErrorText>{error}</ErrorText>}
       </div>
     </NodeViewWrapper>
@@ -166,7 +202,13 @@ function Options({ question, onChange, onLeave, onTitle }: OptionsProps) {
     <div className="options" ref={list}>
       {options.map((option, index) => (
         <div className="option" key={option.id}>
-          <input type={kind === "checkboxes" ? "checkbox" : "radio"} tabIndex={-1} disabled aria-hidden />
+          {kind === "dropdown" ? (
+            <span className="option__number" aria-hidden>
+              {index + 1}
+            </span>
+          ) : (
+            <input type={kind === "checkboxes" ? "checkbox" : "radio"} tabIndex={-1} disabled aria-hidden />
+          )}
           <BlockInput
             className="option__input"
             data-option={option.id}

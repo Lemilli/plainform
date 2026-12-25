@@ -1,30 +1,66 @@
-import { Check, CircleAlert, LoaderCircle } from "lucide-react";
-import { createElement, type FormEvent, Fragment, type ReactNode, useRef, useState } from "react";
+import { ArrowLeft, CircleAlert, LoaderCircle } from "lucide-react";
+import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError } from "../api/client";
-import type { Answers, Block, FormDoc, Inline, QuestionAttrs } from "../api/types";
-import { ErrorText } from "../ui/ErrorText";
+import type { Answers, Block, Design, FormDoc, Inline } from "../api/types";
 import { questionsIn, readAnswers, type Values } from "./answers";
+import { QuestionField } from "./QuestionField";
+import { toSteps } from "./steps";
+import { TextBlock } from "./TextBlock";
+import "./form.css";
 
 type Props = {
   title: string;
   doc: FormDoc;
+  layout: Design["layout"];
   onSubmit: (answers: Answers, trap: string) => Promise<void>;
 };
 
+const inputs = ":is(input, textarea, select)";
+
 /** A form that can be filled in. Used by the public page and by the preview. */
-export function FormFill({ title, doc, onSubmit }: Props) {
+export function FormFill({ title, doc, layout, onSubmit }: Props) {
   const [values, setValues] = useState<Values>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [failure, setFailure] = useState("");
   const [sending, setSending] = useState(false);
+  const [step, setStep] = useState(0);
+  const [goingBack, setGoingBack] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const trap = useRef<HTMLInputElement>(null);
+  const moveOn = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  const oneByOne = layout === "steps";
+  const questions = useMemo(() => questionsIn(doc), [doc]);
+  const steps = useMemo(() => toSteps(title, doc), [title, doc]);
+  const current = steps[Math.min(step, steps.length - 1)]!;
+  const isLast = !oneByOne || step >= steps.length - 1;
+
+  const goTo = (next: number) => {
+    clearTimeout(moveOn.current);
+    setGoingBack(next < step);
+    setStep(Math.max(0, Math.min(next, steps.length - 1)));
+  };
+  useEffect(() => () => clearTimeout(moveOn.current), []);
+
+  // Each new screen takes the keyboard to its question. The first one leaves the page alone.
+  const shownStep = useRef(0);
+  useEffect(() => {
+    if (!oneByOne || shownStep.current === step) return;
+    shownStep.current = step;
+    window.scrollTo(0, 0);
+    const target = form.current?.querySelector<HTMLElement>(`[data-question-id] ${inputs}, .page__title`);
+    target?.focus({ preventScroll: true });
+  }, [oneByOne, step]);
 
   const showErrors = (found: Record<string, string>) => {
     setErrors(found);
-    const first = questionsIn(doc).find(({ id }) => found[id]);
+    const first = questions.find(({ id }) => found[id]);
     if (!first) return;
-    const input = form.current?.querySelector<HTMLElement>(`[data-question-id="${first.id}"] :is(input, textarea)`);
+    if (oneByOne) {
+      const index = steps.findIndex(({ question }) => question?.attrs.id === first.id);
+      if (index !== step) return goTo(index);
+    }
+    const input = form.current?.querySelector<HTMLElement>(`[data-question-id="${first.id}"] ${inputs}`);
     input?.focus({ preventScroll: true });
     input?.closest(".block")?.scrollIntoView({ block: "center" });
   };
@@ -33,7 +69,14 @@ export function FormFill({ title, doc, onSubmit }: Props) {
     event.preventDefault();
     if (sending) return;
     setFailure("");
-    const { answers, errors: found } = readAnswers(questionsIn(doc), values);
+    if (!isLast) {
+      const asked = current.question ? [current.question.attrs] : [];
+      const { errors: found } = readAnswers(asked, values);
+      if (Object.keys(found).length) showErrors(found);
+      else goTo(step + 1);
+      return;
+    }
+    const { answers, errors: found } = readAnswers(questions, values);
     if (Object.keys(found).length) return showErrors(found);
 
     setSending(true);
@@ -47,51 +90,72 @@ export function FormFill({ title, doc, onSubmit }: Props) {
     }
   };
 
-  const change = (id: string, value: string | string[]) => {
-    setValues((old) => ({ ...old, [id]: value }));
-    setErrors(({ [id]: _, ...rest }) => rest);
+  const field = (block: Extract<Block, { type: "question" }>) => {
+    const { id } = block.attrs;
+    return (
+      <QuestionField
+        key={id}
+        block={block}
+        value={values[id]}
+        error={errors[id]}
+        onChange={(value) => {
+          clearTimeout(moveOn.current);
+          setValues((old) => ({ ...old, [id]: value }));
+          setErrors(({ [id]: _, ...rest }) => rest);
+        }}
+        // A short pause, so that people see what they picked.
+        onPicked={isLast ? undefined : () => (moveOn.current = setTimeout(() => goTo(step + 1), 400))}
+      />
+    );
   };
 
-  const send = (label: string) => (
-    <button type="submit" className="btn btn--large btn--primary" disabled={sending} aria-busy={sending}>
-      {sending && <LoaderCircle className="icon icon--spin" aria-hidden />}
-      {sending ? "Submitting" : label}
-    </button>
-  );
+  const isWelcome = oneByOne && !current.question && !isLast;
+  const action = isWelcome ? "Start" : isLast ? (failure ? "Submit again" : "Submit") : "Next";
 
   return (
-    <form className="page" onSubmit={submit} noValidate ref={form}>
-      {title && <h1 className="page__title">{title}</h1>}
-      {withoutTrailingSpace(doc.content).map((block, index) =>
-        block.type === "question" ? (
-          <Question
-            key={block.attrs.id}
-            question={block.attrs}
-            title={block.content?.map((part) => part.text).join("") ?? ""}
-            value={values[block.attrs.id]}
-            error={errors[block.attrs.id]}
-            onChange={(value) => change(block.attrs.id, value)}
-          />
-        ) : (
-          <TextBlock key={index} block={block} />
-        ),
+    <form className={`page ${oneByOne ? "page--steps" : ""}`} onSubmit={submit} noValidate ref={form}>
+      {oneByOne && <Progress done={step} total={steps.length} />}
+
+      {oneByOne ? (
+        <div className={`step ${goingBack ? "step--back" : ""}`} key={step}>
+          {step === 0 && title && !current.question && <Title text={title} />}
+          {current.text.map((block, index) => (
+            <TextBlock key={index} block={block} />
+          ))}
+          {current.question && field(current.question)}
+        </div>
+      ) : (
+        <>
+          {title && <Title text={title} />}
+          {withoutTrailingSpace(doc.content).map((block, index) =>
+            block.type === "question" ? field(block) : <TextBlock key={index} block={block} />,
+          )}
+        </>
       )}
+
       <div className="visually-hidden" aria-hidden>
         <input ref={trap} name="leave-this-empty" tabIndex={-1} autoComplete="off" />
       </div>
-      {failure ? (
-        <>
-          <div className="block block--submit">
-            <div className="notice notice--error notice--stack" role="alert">
-              <CircleAlert className="icon" aria-hidden />
-              <p className="notice__text">{failure} Your answers are still here.</p>
-            </div>
+      {failure && (
+        <div className="block block--submit">
+          <div className="notice notice--error notice--stack" role="alert">
+            <CircleAlert className="icon" aria-hidden />
+            <p className="notice__text">{failure} Your answers are still here.</p>
           </div>
-          <div className="block block--send">{send("Submit again")}</div>
-        </>
-      ) : (
-        <div className="block block--submit">{send("Submit")}</div>
+        </div>
       )}
+      <div className={`block ${failure ? "block--send" : "block--submit"}`}>
+        <button type="submit" className="btn btn--large btn--primary" disabled={sending} aria-busy={sending}>
+          {sending && <LoaderCircle className="icon icon--spin" aria-hidden />}
+          {sending ? "Submitting" : action}
+        </button>
+        {oneByOne && step > 0 && (
+          <button type="button" className="btn btn--large btn--quiet" onClick={() => goTo(step - 1)}>
+            <ArrowLeft className="icon" aria-hidden />
+            Back
+          </button>
+        )}
+      </div>
       <p className="page__made">
         <a href="/" target="_blank" rel="noreferrer">
           Made with <span className="wordmark wordmark--small">Plainform</span>
@@ -101,146 +165,23 @@ export function FormFill({ title, doc, onSubmit }: Props) {
   );
 }
 
+const Title = ({ text }: { text: string }) => (
+  <h1 className="page__title" tabIndex={-1}>
+    {text}
+  </h1>
+);
+
+function Progress({ done, total }: { done: number; total: number }) {
+  const percent = total > 0 ? Math.round((done / total) * 100) : 0;
+  return (
+    <div className="progress" role="progressbar" aria-label="Progress" aria-valuenow={percent}>
+      <div className="progress__bar" style={{ transform: `scaleX(${percent / 100})` }} />
+    </div>
+  );
+}
+
 function withoutTrailingSpace(blocks: Block[]) {
   let end = blocks.length;
   while (end > 0 && blocks[end - 1]!.type === "paragraph" && !(blocks[end - 1] as { content?: Inline[] }).content) end--;
   return blocks.slice(0, end);
-}
-
-function TextBlock({ block }: { block: Exclude<Block, { type: "question" }> }) {
-  if (block.type === "horizontalRule") {
-    return (
-      <div className="block block--divider">
-        <hr className="divider" />
-      </div>
-    );
-  }
-  const content = block.content?.length ? block.content.map((part, i) => <InlineText key={i} part={part} />) : <br />;
-  return block.type === "heading" ? (
-    <div className="block block--heading">
-      {/* The form title is the only h1 on the page. */}
-      {createElement(`h${block.attrs.level + 1}`, { className: `heading-${block.attrs.level}` }, content)}
-    </div>
-  ) : (
-    <div className="block block--text">
-      <p className="text">{content}</p>
-    </div>
-  );
-}
-
-function InlineText({ part }: { part: Inline }) {
-  if (part.type === "hardBreak") return <br />;
-  return (part.marks ?? []).reduce<ReactNode>((text, mark) => {
-    switch (mark.type) {
-      case "bold":
-        return <strong>{text}</strong>;
-      case "italic":
-        return <em>{text}</em>;
-      case "underline":
-        return <u>{text}</u>;
-      case "link":
-        return /^(https?:|mailto:)/i.test(mark.attrs.href) ? (
-          <a href={mark.attrs.href} target="_blank" rel="noopener noreferrer nofollow">
-            {text}
-          </a>
-        ) : (
-          text
-        );
-      default:
-        return text;
-    }
-  }, <Fragment>{part.text}</Fragment>);
-}
-
-type QuestionProps = {
-  question: QuestionAttrs;
-  title: string;
-  value: string | string[] | undefined;
-  error: string | undefined;
-  onChange: (value: string | string[]) => void;
-};
-
-function Question({ question, title, value, error, onChange }: QuestionProps) {
-  const { id, kind, required, placeholder, options } = question;
-  const errorId = `${id}-error`;
-  const describedBy = error ? errorId : undefined;
-  const head = (
-    <>
-      <span className="question__title">{title}</span>
-      {required && <span className="question__required">Required</span>}
-    </>
-  );
-  const block = { className: "block block--question", "data-question-id": id };
-  const message = error && <ErrorText id={errorId}>{error}</ErrorText>;
-
-  if (kind === "single_choice" || kind === "checkboxes") {
-    const selected = Array.isArray(value) ? value : value ? [value] : [];
-    const single = kind === "single_choice";
-    return (
-      <div {...block}>
-        <div className="question__head" id={`${id}-title`}>
-          {head}
-        </div>
-        <div
-          className="options"
-          role={single ? "radiogroup" : "group"}
-          aria-labelledby={`${id}-title`}
-          aria-describedby={describedBy}
-          aria-invalid={Boolean(error)}
-        >
-          {options.map((option) => {
-            const checked = selected.includes(option.id);
-            return (
-              <label className={`option ${checked ? "is-selected" : ""}`} key={option.id}>
-                <input
-                  type={single ? "radio" : "checkbox"}
-                  name={id}
-                  checked={checked}
-                  onChange={(event) => {
-                    if (single) onChange(option.id);
-                    else if (event.target.checked) onChange([...selected, option.id]);
-                    else onChange(selected.filter((other) => other !== option.id));
-                  }}
-                  // An optional choice can be taken back.
-                  onClick={() => single && !required && checked && onChange("")}
-                />
-                {!single && <Check className="option__tick" strokeWidth={3} aria-hidden />}
-                <span className="option__label">{option.label}</span>
-              </label>
-            );
-          })}
-        </div>
-        {message}
-      </div>
-    );
-  }
-
-  const input = {
-    id,
-    placeholder,
-    required,
-    value: typeof value === "string" ? value : "",
-    onChange: (event: { target: { value: string } }) => onChange(event.target.value),
-    "aria-invalid": Boolean(error),
-    "aria-describedby": describedBy,
-  };
-  return (
-    <div {...block}>
-      <label className="question__head" htmlFor={id}>
-        {head}
-      </label>
-      {kind === "long_text" ? (
-        <textarea {...input} className="field field--long" rows={4} />
-      ) : (
-        <input
-          {...input}
-          className={`field ${kind === "number" || kind === "date" ? "field--short" : ""}`}
-          type={kind === "email" ? "email" : kind === "date" ? "date" : "text"}
-          inputMode={kind === "number" ? "decimal" : undefined}
-          autoComplete={kind === "email" ? "email" : undefined}
-        />
-      )}
-      {message}
-    </div>
-  );
 }

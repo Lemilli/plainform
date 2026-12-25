@@ -30,6 +30,13 @@ it("sends numbers as numbers and refuses anything else", () => {
   }
 });
 
+it("sends ratings and scales as numbers, including zero", () => {
+  expect(readAnswers([q("rating"), q("scale", true)], { rating: "4", scale: "0" })).toEqual({
+    answers: { rating: 4, scale: 0 },
+    errors: {},
+  });
+});
+
 it("checks emails and lengths", () => {
   expect(readAnswers([q("email")], { email: "ada@example.com" }).errors).toEqual({});
   expect(readAnswers([q("email")], { email: "not-an-email" }).errors).toHaveProperty("email");

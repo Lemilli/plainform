@@ -207,3 +207,40 @@
     box-shadow: none;
   }
 }
+
+/* Question types that show how they will look, without taking answers. */
+.is-static .rating__star,
+.is-static .scale__step {
+  cursor: default;
+}
+.rating.is-static .rating__star.rating__star {
+  color: var(--color-border-field);
+}
+.rating.is-static .rating__star.rating__star svg {
+  fill: none;
+  transform: none;
+}
+.is-static .scale__step:hover {
+  background: none;
+}
+.is-static .scale__labels input {
+  width: 100%;
+  min-height: var(--control-height-small);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+}
+.is-static .scale__labels input:last-child {
+  text-align: right;
+}
+.is-static .scale__labels input::placeholder {
+  color: var(--color-placeholder);
+  opacity: 1;
+}
+.option__number {
+  width: var(--mark-size);
+  color: var(--color-text-muted);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}

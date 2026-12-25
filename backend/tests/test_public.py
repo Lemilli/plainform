@@ -1,7 +1,7 @@
 import uuid
 
 from forms.models import Submission
-from tests.conftest import ApiClient, FormHelper, document, question
+from tests.conftest import DEFAULT_DESIGN, ApiClient, FormHelper, document, question
 
 
 def test_open_form(form):
@@ -12,6 +12,7 @@ def test_open_form(form):
         "version_id": version_id,
         "title": "Feedback",
         "doc": document(name),
+        "design": DEFAULT_DESIGN,
     }
 
 
@@ -25,7 +26,7 @@ def test_drafts_and_unknown_forms_are_missing(form):
 def test_closed_form(form):
     version_id = form.publish(question(required=False), title="Feedback")
     form.set_open(False)
-    assert form.public() == {"status": "closed", "title": "Feedback"}
+    assert form.public() == {"status": "closed", "title": "Feedback", "design": DEFAULT_DESIGN}
     response = form.submit(version_id, {})
     assert response.status_code == 410
     assert response.json()["code"] == "form_closed"

@@ -13,6 +13,7 @@ def publish(form: Form) -> FormVersion:
         number=(latest or 0) + 1,
         title=form.title,
         doc=form.draft_doc,
+        design=form.design,
         questions=questions,
         published_at=timezone.now(),
     )

@@ -11,6 +11,9 @@ const REQUIRED: Record<QuestionKind, string> = {
   long_text: "Please answer this question.",
   single_choice: "Please select an option.",
   checkboxes: "Please select at least one option.",
+  dropdown: "Please select an option.",
+  rating: "Please choose a rating.",
+  scale: "Please choose a number from 0 to 10.",
   number: "Please enter a number.",
   email: "Please enter your email.",
   date: "Please enter a date.",
@@ -50,6 +53,8 @@ export function readAnswers(questions: QuestionAttrs[], values: Values) {
       errors[id] = `Please use ${limit.toLocaleString("en-US")} characters or fewer.`;
     } else if (kind === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
       errors[id] = "Please enter a valid email.";
+    } else if (kind === "rating" || kind === "scale") {
+      answers[id] = Number(value);
     } else if (kind === "number") {
       const number = readNumber(value);
       if (number !== null) answers[id] = number;

@@ -8,9 +8,13 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from config.errors import ApiError
+from forms.design import clean_design
 from forms.documents import MAX_DOCUMENT_BYTES, clean_document, invalid
 from forms.models import TITLE_MAX_LENGTH, Form
 from forms.publishing import publish
+
+# The document plus room for the title, the design and the JSON around them.
+MAX_DRAFT_BODY_BYTES = MAX_DOCUMENT_BYTES + 4 * 1024
 
 
 def summary_body(form: Form) -> dict:
@@ -31,6 +35,7 @@ def detail_response(request, form_id, status: int = 200) -> Response:
     body = {
         **summary_body(form),
         "draft_doc": form.draft_doc,
+        "design": form.design,
         "revision": form.revision,
         "has_unpublished_changes": form.has_unpublished_changes,
         "published_at": version.published_at if version else None,
@@ -66,31 +71,36 @@ def is_repeated_save(form: Form, revision: int, changes: dict) -> bool:
     return all(getattr(form, name) == value for name, value in changes.items())
 
 
+def sent_draft(request) -> dict:
+    """The checked parts of the draft that the request contains."""
+    checks = {"title": clean_title, "draft_doc": clean_document, "design": clean_design}
+    return {
+        name: check(request.data[name]) for name, check in checks.items() if name in request.data
+    }
+
+
 class FormListView(APIView):
+    max_body_bytes = MAX_DRAFT_BODY_BYTES
+
     def get(self, request):
         forms = with_response_count(request.user.forms).defer("draft_doc")
         items = [summary_body(form) for form in forms.order_by("-updated_at", "id")]
         return Response({"items": items})
 
     def post(self, request):
-        form = Form.objects.create(owner=request.user)
+        form = Form.objects.create(owner=request.user, **sent_draft(request))
         return detail_response(request, form.id, status=201)
 
 
 class FormView(APIView):
-    # The document plus room for the title and the JSON around it.
-    max_body_bytes = MAX_DOCUMENT_BYTES + 4 * 1024
+    max_body_bytes = MAX_DRAFT_BODY_BYTES
 
     def get(self, request, form_id):
         return detail_response(request, form_id)
 
     def patch(self, request, form_id):
         revision = sent_revision(request)
-        changes = {}
-        if "title" in request.data:
-            changes["title"] = clean_title(request.data["title"])
-        if "draft_doc" in request.data:
-            changes["draft_doc"] = clean_document(request.data["draft_doc"])
+        changes = sent_draft(request)
 
         with transaction.atomic():
             form = lock_form(request, form_id)

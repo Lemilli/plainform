@@ -6,7 +6,7 @@ from tests.conftest import document, question
 
 
 def check(kind, value, **attrs):
-    labels = ["Red", "Green"] if kind in ("single_choice", "checkboxes") else ()
+    labels = ["Red", "Green"] if kind in ("single_choice", "checkboxes", "dropdown") else ()
     block = question(kind, labels=labels, **attrs)
     question_id = block["attrs"]["id"]
     answers, errors = check_answers(list_questions(document(block)), {question_id: value})
@@ -26,6 +26,11 @@ def check(kind, value, **attrs):
         ("date", "2028-02-29", "2028-02-29"),
         ("single_choice", "o2", "o2"),
         ("checkboxes", ["o2", "o1"], ["o1", "o2"]),
+        ("dropdown", "o2", "o2"),
+        ("rating", 1, 1),
+        ("rating", 5, 5),
+        ("scale", 0, 0),
+        ("scale", 10, 10),
     ],
 )
 def test_valid_answers(kind, value, stored):
@@ -59,6 +64,8 @@ def test_valid_answers(kind, value, stored):
         ("checkboxes", ["o1", "o3"], "Please select options from the list."),
         ("checkboxes", [["o1"]], "Please select options from the list."),
         ("checkboxes", ["o1", "o1"], "Please select each option only once."),
+        ("dropdown", "o3", "Please select an option from the list."),
+        ("dropdown", ["o1"], "Please select an option from the list."),
     ],
 )
 def test_invalid_answers(kind, value, message):
@@ -76,12 +83,35 @@ def test_invalid_answers(kind, value, message):
         ("date", "Please enter a date."),
         ("single_choice", "Please select an option."),
         ("checkboxes", "Please select at least one option."),
+        ("dropdown", "Please select an option."),
+        ("rating", "Please choose a rating."),
+        ("scale", "Please choose a number from 0 to 10."),
     ],
 )
 @pytest.mark.parametrize("empty", [None, "", "  \n ", []])
 def test_empty_answers(kind, message, empty):
     assert check(kind, empty) == (None, message)
     assert check(kind, empty, required=False) == (None, None)
+
+
+@pytest.mark.parametrize(
+    ("kind", "message", "outside"),
+    [
+        ("rating", "Please choose a rating.", [0, 6]),
+        ("scale", "Please choose a number from 0 to 10.", [-1, 11]),
+    ],
+)
+def test_steps_must_be_whole_numbers_in_range(kind, message, outside):
+    wrong = [3.5, True, False, "3", [3], {"value": 3}, float("nan"), float("inf"), 10**400]
+    for value in outside + wrong:
+        assert check(kind, value) == (None, message), value
+        assert check(kind, value, required=False) == (None, message), value
+
+
+@pytest.mark.parametrize("kind", ["rating", "scale"])
+def test_a_whole_float_is_stored_as_an_integer(kind):
+    stored, error = check(kind, 3.0)
+    assert (stored, type(stored), error) == (3, int, None)
 
 
 def test_answers_to_unknown_questions_are_ignored():

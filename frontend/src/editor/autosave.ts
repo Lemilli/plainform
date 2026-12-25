@@ -1,6 +1,6 @@
-import type { FormDoc, SaveResult } from "../api/types";
+import type { Design, FormDoc, SaveResult } from "../api/types";
 
-export type Draft = { title?: string; draft_doc?: FormDoc };
+export type Draft = { title?: string; draft_doc?: FormDoc; design?: Design };
 export type SaveStatus = "saved" | "saving" | "error" | "conflict";
 
 type Options = {

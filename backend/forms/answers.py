@@ -8,6 +8,8 @@ from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 
 MAX_LENGTHS = {"short_text": 500, "long_text": 5000, "email": 254}
+# The whole numbers a respondent can choose from.
+STEPS = {"rating": range(1, 6), "scale": range(0, 11)}
 DATE_PATTERN = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
 REQUIRED_MESSAGES = {
@@ -15,9 +17,12 @@ REQUIRED_MESSAGES = {
     "long_text": "Please answer this question.",
     "single_choice": "Please select an option.",
     "checkboxes": "Please select at least one option.",
+    "dropdown": "Please select an option.",
     "number": "Please enter a number.",
     "email": "Please enter your email.",
     "date": "Please enter a date.",
+    "rating": "Please choose a rating.",
+    "scale": "Please choose a number from 0 to 10.",
 }
 
 
@@ -81,7 +86,14 @@ def _check_date(question: dict, value) -> str:
     raise InvalidAnswer("Please enter a valid date.")
 
 
-def _check_single_choice(question: dict, value) -> str:
+def _check_step(question: dict, value) -> int:
+    kind = question["kind"]
+    if type(value) not in (int, float) or value not in STEPS[kind]:
+        raise InvalidAnswer(REQUIRED_MESSAGES[kind])
+    return int(value)  # 3.0 is stored as 3
+
+
+def _check_one_option(question: dict, value) -> str:
     if not any(option["id"] == value for option in question["options"]):
         raise InvalidAnswer("Please select an option from the list.")
     return value
@@ -99,9 +111,12 @@ def _check_checkboxes(question: dict, value) -> list[str]:
 CHECKS = {
     "short_text": _check_text,
     "long_text": _check_text,
-    "single_choice": _check_single_choice,
+    "single_choice": _check_one_option,
     "checkboxes": _check_checkboxes,
+    "dropdown": _check_one_option,
     "number": _check_number,
     "email": _check_email,
     "date": _check_date,
+    "rating": _check_step,
+    "scale": _check_step,
 }

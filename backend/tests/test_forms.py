@@ -3,7 +3,7 @@ import uuid
 import pytest
 
 from forms.models import Form, Submission
-from tests.conftest import FormHelper, document, question
+from tests.conftest import DEFAULT_DESIGN, FormHelper, document, question
 
 
 def test_new_form(owner):
@@ -16,6 +16,7 @@ def test_new_form(owner):
         "status": "draft",
         "response_count": 0,
         "draft_doc": {"type": "doc", "content": [{"type": "paragraph"}]},
+        "design": DEFAULT_DESIGN,
         "revision": 1,
         "has_unpublished_changes": False,
         "published_at": None,
@@ -162,6 +163,7 @@ OWNER_ENDPOINTS = [
     ("POST", "/publish"),
     ("POST", "/availability"),
     ("GET", "/responses"),
+    ("GET", "/summary"),
     ("GET", "/responses.csv"),
     ("DELETE", "/responses/{response_id}"),
 ]

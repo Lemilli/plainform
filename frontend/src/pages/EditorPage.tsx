@@ -1,9 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Check, CircleAlert, Eye, Info, LoaderCircle, RotateCw, Share } from "lucide-react";
+import { ArrowLeft, Check, CircleAlert, Eye, Info, LoaderCircle, Palette, RotateCw, Share } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useBlocker, useParams } from "react-router";
 import { ApiError, api } from "../api/client";
-import type { FormDetail, FormDoc } from "../api/types";
+import type { Design, FormDetail, FormDoc } from "../api/types";
+import { DesignPanel } from "../design/DesignPanel";
+import { designClass } from "../design/design";
 import { Autosaver, type SaveStatus } from "../editor/autosave";
 import { FormEditor } from "../editor/FormEditor";
 import { questionsIn } from "../form/answers";
@@ -46,6 +48,8 @@ function Editor({ initial, onReload }: { initial: FormDetail; onReload: () => vo
   const draft = useRef({ title: initial.title, doc: initial.draft_doc });
   const [preview, setPreview] = useState<{ title: string; doc: FormDoc; done: boolean } | null>(null);
   const [title, setTitle] = useState(initial.title);
+  const [design, setDesign] = useState(initial.design);
+  const [designing, setDesigning] = useState(false);
   const [status, setStatus] = useState<SaveStatus>("saved");
   const [refusal, setRefusal] = useState<ApiError | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -161,14 +165,17 @@ function Editor({ initial, onReload }: { initial: FormDetail; onReload: () => vo
             </button>
           </div>
           {preview.done ? (
-            <Message form={preview.title} title="Thank you" announce>
-              <p>Your answers have been sent.</p>
-            </Message>
+            <div className={`fill ${designClass(design)}`}>
+              <Message form={preview.title} title="Thank you" announce>
+                <p>Your answers have been sent.</p>
+              </Message>
+            </div>
           ) : (
-            <main className="fill">
+            <main className={`fill is-preview ${designClass(design)}`}>
               <FormFill
                 title={preview.title}
                 doc={preview.doc}
+                layout={design.layout}
                 onSubmit={async () => {
                   setPreview({ ...preview, done: true });
                   window.scrollTo(0, 0);
@@ -183,6 +190,15 @@ function Editor({ initial, onReload }: { initial: FormDetail; onReload: () => vo
       <div className="fill" hidden={preview !== null}>
         <FormTopBar id={form.id} title={title} responses={form.response_count} tab="edit">
           <SaveState status={status} onRetry={() => void saver.flush().catch(() => {})} />
+          <button
+            type="button"
+            className="btn btn--quiet"
+            aria-expanded={designing}
+            onClick={() => setDesigning(!designing)}
+          >
+            <Palette className="icon" aria-hidden />
+            <span className="btn__label">Design</span>
+          </button>
           <button
             type="button"
             className="btn btn--quiet"
@@ -255,6 +271,7 @@ function Editor({ initial, onReload }: { initial: FormDetail; onReload: () => vo
         <FormEditor
           title={initial.title}
           doc={initial.draft_doc}
+          design={design}
           errors={errors}
           onTitleChange={(next) => {
             draft.current.title = next;
@@ -265,6 +282,16 @@ function Editor({ initial, onReload }: { initial: FormDetail; onReload: () => vo
         />
       </div>
 
+      {designing && !preview && (
+        <DesignPanel
+          design={design}
+          onChange={(next: Design) => {
+            setDesign(next);
+            saver.change({ design: next });
+          }}
+          onClose={() => setDesigning(false)}
+        />
+      )}
       {sharing && (
         <ShareDialog
           form={form}

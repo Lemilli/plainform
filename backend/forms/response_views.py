@@ -6,6 +6,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from forms.responses import ResponseTable, csv_filename, csv_lines
+from forms.summary import summarise
 
 PAGE_SIZE = 50
 
@@ -44,6 +45,14 @@ class ResponseListView(APIView):
                 "page_size": PAGE_SIZE,
             }
         )
+
+
+class SummaryView(APIView):
+    def get(self, request, form_id):
+        form = own_form(request, form_id)
+        table = ResponseTable(form)
+        submissions = newest_first(form, table).values_list("version_id", "answers")
+        return Response(summarise(table, submissions.iterator(chunk_size=500)))
 
 
 class ResponseView(APIView):

@@ -9,6 +9,8 @@ from rest_framework.throttling import SimpleRateThrottle
 from accounts.models import User
 
 PASSWORD = "clay-and-glaze-42"
+DEFAULT_DESIGN = {"accent": "green", "background": "white", "font": "plain", "layout": "page"}
+NIGHT_DESIGN = {"accent": "violet", "background": "night", "font": "mono", "layout": "steps"}
 
 
 class ApiClient(Client):
@@ -83,8 +85,9 @@ class FormHelper:
         body = client.send("POST", "/forms").json()
         self.id, self.public_id, self.revision = body["id"], body["public_id"], body["revision"]
 
-    def save(self, *blocks, title="Feedback"):
-        data = {"revision": self.revision, "title": title, "draft_doc": document(*blocks)}
+    def save(self, *blocks, title="Feedback", **fields):
+        draft = {"title": title, "draft_doc": document(*blocks), **fields}
+        data = {"revision": self.revision, **draft}
         response = self.client.send("PATCH", f"/forms/{self.id}", data)
         assert response.status_code == 200, response.content
         self.revision = response.json()["revision"]
@@ -112,6 +115,11 @@ class FormHelper:
 
     def responses(self, page=1) -> dict:
         return self.client.send("GET", f"/forms/{self.id}/responses?page={page}").json()
+
+    def summary(self) -> dict:
+        response = self.client.send("GET", f"/forms/{self.id}/summary")
+        assert response.status_code == 200, response.content
+        return response.json()
 
 
 @pytest.fixture

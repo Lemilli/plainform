@@ -1,0 +1,204 @@
+/* Question types and layouts that came after the first design. Built from the same variables. */
+.field--select {
+  appearance: none;
+  cursor: pointer;
+}
+.field--select.is-unset {
+  color: var(--color-placeholder);
+}
+.field--select option {
+  background: var(--color-field);
+  color: var(--color-text);
+}
+.field__chevron {
+  position: absolute;
+  top: 50%;
+  right: var(--space-4);
+  color: var(--color-text-muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.rating {
+  display: flex;
+  margin-left: calc(-1 * var(--space-2));
+}
+.rating__star {
+  position: relative;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-m);
+  color: var(--color-border-field);
+  cursor: pointer;
+}
+.rating__star svg {
+  display: block;
+  width: 36px;
+  height: 36px;
+  transition: transform 0.12s;
+}
+.rating__star.is-on {
+  color: var(--color-accent);
+}
+.rating__star.is-on svg {
+  fill: currentColor;
+}
+/* Touchscreens keep the last hover, which would look like an answer. */
+@media (hover: hover) {
+  /* Fills every star up to the one under the pointer. */
+  .rating:hover .rating__star:not(:hover ~ *) {
+    color: var(--color-accent);
+  }
+  .rating:hover .rating__star:not(:hover ~ *) svg {
+    fill: currentColor;
+  }
+  .rating__star:hover svg {
+    transform: scale(1.12);
+  }
+}
+
+.scale {
+  max-width: 560px;
+}
+.scale__steps {
+  display: grid;
+  grid-template-columns: repeat(11, 1fr);
+  overflow: hidden;
+  border: var(--border-field);
+  border-radius: var(--radius-m);
+  background: var(--color-field);
+}
+.scale__step {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: var(--field-height);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.scale__step + .scale__step {
+  border-left: var(--border-line);
+}
+@media (hover: hover) {
+  .scale__step:hover {
+    background: var(--color-accent-soft);
+  }
+}
+.scale__step.is-on {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.scale__labels {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-top: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+.scale__labels span:last-child {
+  text-align: right;
+}
+.scale[aria-invalid="true"] .scale__steps {
+  border: var(--border-danger);
+  background: var(--color-danger-soft);
+}
+.rating[aria-invalid="true"] .rating__star {
+  color: var(--color-danger);
+}
+
+:is(.rating__star, .scale__step) input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+:is(.rating__star, .scale__step):has(:focus-visible) {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset-inside);
+}
+
+/* One question at a time */
+.page--steps {
+  justify-content: center;
+}
+.page--steps .page__title {
+  font-size: clamp(2rem, 6vw, 3rem);
+}
+.page--steps .step > .block:first-child {
+  margin-top: 0;
+}
+.page--steps .question__title {
+  font-size: var(--text-xl);
+}
+.page--steps .block--submit,
+.page--steps .block--send {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.page--steps .page__made {
+  margin-top: var(--space-9);
+}
+.progress {
+  position: fixed;
+  z-index: 5;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 4px;
+  background: var(--color-border);
+}
+.is-preview .progress {
+  position: sticky;
+  top: var(--topbar-height);
+}
+.progress__bar {
+  height: 100%;
+  background: var(--color-accent);
+  transform-origin: left;
+  transition: transform 0.4s ease;
+}
+.step {
+  animation: step-in 0.32s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+.step--back {
+  --step-from: -24px;
+}
+@keyframes step-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--step-from, 24px));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .step {
+    animation: none;
+  }
+  .progress__bar,
+  .rating__star svg {
+    transition: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .scale__steps {
+    grid-template-columns: repeat(6, 1fr);
+  }
+  .scale__step + .scale__step {
+    border-left: 0;
+  }
+  .scale__step {
+    box-shadow: 0 0 0 0.5px var(--color-border);
+  }
+  .page--steps .block--submit > .btn,
+  .page--steps .block--send > .btn {
+    flex: 1 1 auto;
+    width: auto;
+  }
+  .page--steps .block--submit > .btn--primary,
+  .page--steps .block--send > .btn--primary {
+    flex-basis: 100%;
+  }
+}

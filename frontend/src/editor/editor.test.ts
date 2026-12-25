@@ -175,7 +175,7 @@ describe("menu search", () => {
     return { labels: items.map((i) => i.label), best: items[bestMatch(items, query)]?.label };
   };
   it("finds blocks by name and keyword, and highlights the best match", () => {
-    expect(find("").labels).toHaveLength(12);
+    expect(find("").labels).toHaveLength(15);
     expect(find("he")).toEqual({ labels: ["Checkboxes", "Heading 1", "Heading 2", "Heading 3"], best: "Heading 1" });
     expect(find("text").best).toBe("Text");
     expect(find("multiple ch").labels).toEqual(["Multiple choice"]);

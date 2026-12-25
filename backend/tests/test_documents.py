@@ -1,3 +1,5 @@
+import copy
+
 import pytest
 
 from config.errors import ApiError
@@ -28,6 +30,71 @@ def test_valid_document_is_unchanged():
         question("checkboxes", labels=["A", "B"], required=False),
     )
     assert clean_document(doc) == doc
+
+
+def test_documents_from_before_the_new_question_types_are_unchanged():
+    """Otherwise a form published earlier would suddenly report unpublished changes."""
+    ids = [f"3f2b1c4d-0000-4000-8000-00000000000{n}" for n in range(7)]
+    kinds = ["short_text", "long_text", "single_choice", "checkboxes", "number", "email", "date"]
+    typed = {"short_text", "long_text", "number", "email"}
+    choices = {"single_choice", "checkboxes"}
+    old = {
+        "type": "doc",
+        "content": [
+            {
+                "type": "question",
+                "attrs": {
+                    "id": question_id,
+                    "kind": kind,
+                    "required": True,
+                    "placeholder": "Type here" if kind in typed else "",
+                    "options": [{"id": "a", "label": "A"}] if kind in choices else [],
+                },
+                "content": [{"type": "text", "text": "Title"}],
+            }
+            for question_id, kind in zip(ids, kinds, strict=True)
+        ],
+    }
+    assert clean_document(old) == old
+    # The editor may send the new attributes with every question.
+    sent = copy.deepcopy(old)
+    for block in sent["content"]:
+        block["attrs"].update(low_label="", high_label=None)
+    assert clean_document(sent) == old
+
+
+def test_new_question_types():
+    doc = document(
+        question("dropdown", labels=["A", "B"]),
+        question("rating"),
+        question("scale"),
+        question("scale", low_label="Never", high_label="x" * 60),
+    )
+    assert clean_document(doc) == doc
+
+
+@pytest.mark.parametrize("blank", ["", "  ", None])
+def test_blank_scale_labels_are_left_out(blank):
+    sent = question("scale", low_label=blank, high_label="Always")
+    [saved] = clean_document(document(sent))["content"]
+    assert "low_label" not in saved["attrs"]
+    assert saved["attrs"]["high_label"] == "Always"
+
+
+@pytest.mark.parametrize("kind", ["short_text", "number", "dropdown", "rating"])
+def test_scale_labels_are_dropped_for_other_kinds(kind):
+    plain = question(kind)
+    sent = copy.deepcopy(plain)
+    sent["attrs"].update(low_label="x" * 61, high_label=5)
+    assert clean_document(document(sent)) == document(plain)
+
+
+@pytest.mark.parametrize("kind", ["rating", "scale"])
+def test_steps_have_no_placeholder_or_options(kind):
+    plain = question(kind)
+    sent = copy.deepcopy(plain)
+    sent["attrs"].update(placeholder="x", options=[{"id": "o1", "label": "x"}])
+    assert clean_document(document(sent)) == document(plain)
 
 
 def test_drafts_may_be_incomplete():
@@ -81,6 +148,9 @@ def test_unknown_attributes_are_dropped():
         document(question("checkboxes", options=[{"id": "o1", "label": 5}])),
         document(question("checkboxes", options=[{"id": "o1", "label": "A"}] * 2)),
         document(question("checkboxes", labels=["A"] * 51)),
+        document(question("dropdown", labels=["A"] * 51)),
+        document(question("scale", low_label="x" * 61)),
+        document(question("scale", high_label=5)),
         document(*[question() for _ in range(101)]),
         document(paragraph(text("é" * 140_000))),
     ],
@@ -136,6 +206,9 @@ def test_publishing_needs_a_question():
         question("single_choice"),
         question("checkboxes", labels=["A", " "]),
         question("checkboxes", labels=["A", "B", "A "]),
+        question("dropdown"),
+        question("dropdown", labels=["A", " "]),
+        question("dropdown", labels=["A", "A"]),
     ],
 )
 def test_incomplete_questions_cannot_be_published(bad):

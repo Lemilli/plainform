@@ -57,6 +57,19 @@ def test_columns_and_labels_across_versions(form):
     ]
 
 
+def test_new_question_types_in_the_table_and_the_csv(form):
+    size = question("dropdown", "Size", ["Small", "Large"])
+    rating, scale = question("rating", "Rating"), question("scale", "Scale")
+    size_id, rating_id, scale_id = ids(size, rating, scale)
+    version_id = form.publish(size, rating, scale)
+    form.submit(version_id, {size_id: "o2", rating_id: 4.0, scale_id: 0})
+
+    [item] = form.responses()["items"]
+    assert item["answers"] == {size_id: "Large", rating_id: 4, scale_id: 0}
+    _, rows = read_csv(form)
+    assert rows[1][1:] == ["Large", "4", "0"]
+
+
 def add_submissions(form, count):
     saved = Form.objects.get(id=form.id)
     Submission.objects.bulk_create(

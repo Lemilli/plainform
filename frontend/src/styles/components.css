@@ -60,7 +60,7 @@ a:hover { color: inherit; }
 .field {
   display: block; width: 100%; max-width: var(--answer-width); min-height: var(--field-height);
   padding: 0 var(--space-4); border: var(--border-field); border-radius: var(--radius-m);
-  background: var(--color-surface); caret-color: var(--color-accent);
+  background: var(--color-field); caret-color: var(--color-accent);
 }
 .field::placeholder { color: var(--color-placeholder); opacity: 1; }
 .field:hover { border-color: var(--color-text); }
@@ -82,7 +82,7 @@ a:hover { color: inherit; }
 .error .icon { margin-top: var(--space-1); }
 
 /* Options: one ruled list, like lines in a document */
-.options { width: 100%; max-width: var(--answer-width); border: var(--border-field); border-radius: var(--radius-m); background: var(--color-surface); }
+.options { width: 100%; max-width: var(--answer-width); border: var(--border-field); border-radius: var(--radius-m); background: var(--color-field); }
 .option { position: relative; display: flex; align-items: center; gap: var(--space-3); min-height: var(--field-height); padding: var(--space-2) var(--space-4); cursor: pointer; }
 .option + .option,
 .option + .option-add { border-top: var(--border-line); }
@@ -90,7 +90,7 @@ a:hover { color: inherit; }
 .option:last-child { border-radius: 0 0 var(--radius-m) var(--radius-m); }
 .option:only-child { border-radius: var(--radius-m); }
 .option:hover { background: var(--color-surface-quiet); }
-.option :is(input[type="radio"], input[type="checkbox"]) { appearance: none; flex: none; display: grid; place-content: center; width: var(--mark-size); height: var(--mark-size); border: var(--border-field); border-radius: var(--radius-s); background: var(--color-surface); }
+.option :is(input[type="radio"], input[type="checkbox"]) { appearance: none; flex: none; display: grid; place-content: center; width: var(--mark-size); height: var(--mark-size); border: var(--border-field); border-radius: var(--radius-s); background: var(--color-field); }
 .option input[type="radio"] { border-radius: var(--radius-full); }
 :root .option :is(input[type="radio"], input[type="checkbox"]):focus-visible { outline: none; }
 :root .option:has(:is(input[type="radio"], input[type="checkbox"]):focus-visible) { outline: var(--focus-ring); outline-offset: var(--focus-offset-inside); }
