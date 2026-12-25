@@ -24,9 +24,10 @@ The draft is Tiptap JSON. The title is a separate field, not part of the documen
 type FormDoc = { type: "doc"; content: Block[] };
 
 type Block =
-  | { type: "paragraph"; content?: Inline[] }
-  | { type: "heading"; attrs: { level: 1 | 2 | 3 }; content?: Inline[] }
+  | { type: "paragraph"; attrs?: { show_if?: Condition }; content?: Inline[] }
+  | { type: "heading"; attrs: { level: 1 | 2 | 3; show_if?: Condition }; content?: Inline[] }
   | { type: "horizontalRule" }
+  | { type: "image"; attrs: { image_id: string; alt: string; show_if?: Condition } }
   | { type: "question"; attrs: QuestionAttrs; content?: PlainText[] }; // content is the question title
 
 type PlainText = { type: "text"; text: string };
@@ -45,6 +46,9 @@ type QuestionAttrs = {
   options: { id: string; label: string }[]; // [] unless single_choice, checkboxes or dropdown
   low_label?: string; // only for scale: what 0 means, up to 60 characters
   high_label?: string; // only for scale: what 10 means, up to 60 characters
+  image_id?: string; // a picture between the title and the answer field
+  image_alt?: string; // its description, up to 300 characters, only with image_id
+  show_if?: Condition;
 };
 ```
 
@@ -52,6 +56,27 @@ The server drops unknown attributes and rejects unknown block or mark types.
 The public page renders this JSON with React components, never as raw HTML.
 
 **Limits:** title 200 characters, document 256 KB, 100 questions, 50 options per question.
+
+Optional attributes are stored only when they have a value: `null`, `""` and missing all mean "not set".
+
+### Conditions
+
+```ts
+type Condition = {
+  question_id: string; // an earlier question in the same form
+  any_of: string[]; // 1 to 50 values
+};
+```
+
+A block with a condition is shown only if that question is itself shown and its answer includes one of the values. The values are option ids for `single_choice`, `dropdown` and `checkboxes`, and numbers as text for `rating` and `scale`, such as `"0"`. Other kinds cannot be used in a condition. Each block has at most one condition.
+
+- Drafts accept any well-formed condition, because its question may be deleted or moved while editing.
+- Publishing requires that the question comes earlier, has a usable kind, and still has at least one of the values. Values that no longer exist are ignored. Otherwise the block's question id gets the message "The condition on this question no longer works. Change or remove it." Text and image blocks have no id, so for them the general message is "The condition on a text or picture no longer works. Change or remove it."
+- The server works out what was shown. It ignores answers to hidden questions and does not require them.
+
+### Pictures
+
+`image_id` is the id of an uploaded picture (see Images). Drafts and versions accept any UUID. Descriptions (`alt`) are at most 300 characters.
 
 The server stores `low_label` and `high_label` only for `scale`, and drops them for every other kind.
 
@@ -65,11 +90,13 @@ type Design = {
   background: "white" | "sand" | "mint" | "sky" | "blush" | "night";
   font: "plain" | "serif" | "rounded" | "mono";
   layout: "page" | "steps"; // all questions on one page, or one question at a time
+  cover?: string; // id of an uploaded picture, stored only when set
+  logo?: string; // id of an uploaded picture, stored only when set
 };
 // Default: { accent: "green", background: "white", font: "plain", layout: "page" }
 ```
 
-The design belongs to the draft: it is saved with a revision, counts as an unpublished change, and is frozen with each version. Anything else than these four keys with these values returns `422 invalid_design`.
+The design belongs to the draft: it is saved with a revision, counts as an unpublished change, and is frozen with each version. The first four keys are required. `cover: null` and `logo: null` mean "not set". Anything else returns `422 invalid_design`.
 
 ## Answers
 
@@ -110,6 +137,7 @@ type FormSummary = {
   status: "draft" | "published" | "closed";
   public_id: string; // link is /f/<public_id>
   response_count: number;
+  new_response_count: number; // arrived since the owner last opened the responses
   updated_at: string;
 };
 
@@ -130,6 +158,7 @@ type FormDetail = FormSummary & {
 | `PATCH /forms/:id` | `{ revision, title?, draft_doc?, design? }` | `200 { revision, updated_at, has_unpublished_changes }` | `409 stale_revision`, `422 invalid_document`, `422 invalid_design` |
 | `DELETE /forms/:id` | | `204`, also deletes its responses | `404` |
 | `POST /forms/:id/publish` | `{ revision }` | `200 FormDetail` | `409 stale_revision`, `422 invalid_form` |
+| `POST /forms/:id/seen` | | `204`, sets `new_response_count` to 0 | `404` |
 | `POST /forms/:id/availability` | `{ is_open: boolean }` | `200 FormDetail` | `409 not_published` |
 
 - **Autosave:** the client sends the last revision it received. If the draft changed elsewhere, the server saves nothing and returns `409`. The client then offers to reload.
@@ -137,6 +166,15 @@ type FormDetail = FormSummary & {
 - **Publish checks:** at least one question, every question has a title, question ids are unique, and choice questions have at least one option with no blank or repeated labels.
 - `has_unpublished_changes` is false until the form is first published.
 - **Publishing** freezes the title, the document and the question list as a new version. The public link never changes. A closed form stays closed.
+
+## Images
+
+- **`POST /images`** (owner, CSRF): the body is the file itself, with `Content-Type: image/png` or `image/jpeg`. Returns `201 { id, width, height }`.
+  - `415 unsupported_media_type` for other types, `413 too_large` above 2 MB, `422 invalid_image` if the content is not a real PNG or JPEG of the declared type or a side is longer than 4096 pixels, `409 image_limit` when the owner's pictures would exceed 100 files or 50 MB, `429 rate_limited`.
+  - Pictures that no draft or version of the owner uses, and that are older than a day, are deleted during uploads.
+- **`GET /images/:id`** (public): the file. It never changes, so browsers may keep it for good.
+
+The browser shrinks pictures before uploading, which also removes hidden data such as the place where a photo was taken.
 
 ## Public form (no login)
 
@@ -209,9 +247,10 @@ type SummaryQuestion = {
 | Table | Fields |
 |---|---|
 | `User` | id, email (unique, case-insensitive), password hash |
-| `Form` | id, owner, title, draft_doc, design, revision, public_id (random, unique), current_version (nullable), is_open, created_at, updated_at |
+| `Form` | id, owner, title, draft_doc, design, revision, public_id (random, unique), current_version (nullable), is_open, responses_seen_at (nullable), created_at, updated_at |
 | `FormVersion` | id, form, number, title, doc, design, questions, published_at. Unique on form + number. Never edited. |
 | `Submission` | id, form, version, token, answers, submitted_at. Unique on form + token. |
+| `Image` | id, owner, content, content_type, width, height, size, created_at. Kept in the database, because the host has no lasting disk. |
 
 ## Frontend pages
 

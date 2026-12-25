@@ -10,3 +10,4 @@ backend/staticfiles/
 frontend/test-results/
 frontend/playwright-report/
 session-logs/
+submission/

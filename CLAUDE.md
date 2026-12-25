@@ -3,7 +3,6 @@
 A simplified Tally: sign in, build a form like a document, publish it, share the link, read the responses.
 
 - `docs/api-contract.md` is the source of truth between backend and frontend. Change it first, then the code.
-- `docs/plan.md` has the scope and what is deliberately left out. `docs/tally-research.md` explains the editor behaviour.
 
 ## Commands
 

@@ -20,6 +20,9 @@ export type QuestionKind =
 
 export type ChoiceOption = { id: string; label: string };
 
+/** Shown only if an earlier question was answered with one of these option ids or numbers. */
+export type Condition = { question_id: string; any_of: string[] };
+
 export type QuestionAttrs = {
   id: string;
   kind: QuestionKind;
@@ -29,12 +32,16 @@ export type QuestionAttrs = {
   /** Only for scale: what 0 and 10 mean. */
   low_label?: string;
   high_label?: string;
+  image_id?: string | null;
+  image_alt?: string;
+  show_if?: Condition | null;
 };
 
 export type Block =
-  | { type: "paragraph"; content?: Inline[] }
-  | { type: "heading"; attrs: { level: 1 | 2 | 3 }; content?: Inline[] }
+  | { type: "paragraph"; attrs?: { show_if?: Condition | null }; content?: Inline[] }
+  | { type: "heading"; attrs: { level: 1 | 2 | 3; show_if?: Condition | null }; content?: Inline[] }
   | { type: "horizontalRule" }
+  | { type: "image"; attrs: { image_id: string; alt: string; show_if?: Condition | null } }
   | { type: "question"; attrs: QuestionAttrs; content?: PlainText[] };
 
 export type FormDoc = { type: "doc"; content: Block[] };
@@ -44,6 +51,8 @@ export type Design = {
   background: "white" | "sand" | "mint" | "sky" | "blush" | "night";
   font: "plain" | "serif" | "rounded" | "mono";
   layout: "page" | "steps";
+  cover?: string | null;
+  logo?: string | null;
 };
 
 export type User = { id: string; email: string };
@@ -56,6 +65,7 @@ export type FormSummary = {
   status: FormStatus;
   public_id: string;
   response_count: number;
+  new_response_count: number;
   updated_at: string;
 };
 

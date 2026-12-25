@@ -16,15 +16,16 @@ export class ApiError extends Error {
 const csrfToken = () => document.cookie.match(/(?:^|; )csrftoken=([^;]+)/)?.[1] ?? "";
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const isFile = body instanceof Blob;
   let response: Response;
   try {
     response = await fetch(`/api${path}`, {
       method,
       headers: {
-        ...(body !== undefined && { "Content-Type": "application/json" }),
+        ...(body !== undefined && { "Content-Type": isFile ? body.type : "application/json" }),
         ...(method !== "GET" && { "X-CSRFToken": csrfToken() }),
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined || isFile ? body : JSON.stringify(body),
     });
   } catch {
     throw new ApiError(0, { code: "offline", message: "Can't reach the server. Check your connection." });
@@ -53,6 +54,9 @@ export const api = {
   setAvailability: (id: string, is_open: boolean) =>
     request<FormDetail>("POST", `/forms/${id}/availability`, { is_open }),
 
+  markSeen: (id: string) => request<void>("POST", `/forms/${id}/seen`),
+  uploadImage: (file: Blob) => request<{ id: string; width: number; height: number }>("POST", "/images", file),
+  imageUrl: (id: string) => `/api/images/${id}`,
   listResponses: (id: string, page: number) => request<ResponsesPage>("GET", `/forms/${id}/responses?page=${page}`),
   deleteResponse: (id: string, responseId: string) => request<void>("DELETE", `/forms/${id}/responses/${responseId}`),
   getSummary: (id: string) => request<Summary>("GET", `/forms/${id}/summary`),
