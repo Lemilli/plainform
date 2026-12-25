@@ -4,8 +4,9 @@ import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { api } from "../api/client";
 import type { FormSummary } from "../api/types";
+import { TemplatePicker, useStartForm } from "../templates/TemplatePicker";
 import { publicUrl } from "../ui/CopyLink";
-import { ConfirmDialog } from "../ui/Dialog";
+import { ConfirmDialog, Dialog } from "../ui/Dialog";
 import { ErrorText } from "../ui/ErrorText";
 import { countResponses, formatDate } from "../ui/format";
 import { Popover } from "../ui/Popover";
@@ -18,11 +19,9 @@ export function FormsPage() {
   const me = useQuery({ queryKey: ["me"], queryFn: api.me, staleTime: Infinity });
   const forms = useQuery({ queryKey: ["forms"], queryFn: api.listForms, staleTime: 0 });
   const [deleting, setDeleting] = useState<FormSummary | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  const newForm = useStartForm();
 
-  const create = useMutation({
-    mutationFn: () => api.createForm(),
-    onSuccess: (form) => navigate(`/forms/${form.id}/edit`),
-  });
   const remove = useMutation({
     mutationFn: (form: FormSummary) => api.deleteForm(form.id),
     onSuccess: async () => {
@@ -37,15 +36,8 @@ export function FormsPage() {
       navigate("/login");
     },
   });
-  const error = forms.error ?? create.error ?? logout.error;
+  const error = forms.error ?? logout.error;
   const items = forms.data?.items;
-
-  const newForm = (
-    <button type="button" className="btn btn--primary" disabled={create.isPending} onClick={() => create.mutate()}>
-      <Plus className="icon" aria-hidden />
-      New form
-    </button>
-  );
 
   return (
     <>
@@ -63,15 +55,24 @@ export function FormsPage() {
       <main className="app">
         <div className="app__head">
           <h1 className="app__title">My forms</h1>
-          {Boolean(items?.length) && newForm}
+          {Boolean(items?.length) && (
+            <button type="button" className="btn btn--primary" onClick={() => setChoosing(true)}>
+              <Plus className="icon" aria-hidden />
+              New form
+            </button>
+          )}
         </div>
         {error && <ErrorText>{error.message}</ErrorText>}
         {items?.length === 0 && (
-          <div className="empty">
-            <h2 className="empty__title">Make your first form</h2>
-            <p className="empty__text">Type it like a document, publish it, and send the link. Answers show up here.</p>
-            {newForm}
-          </div>
+          <>
+            <div className="empty">
+              <h2 className="empty__title">Make your first form</h2>
+              <p className="empty__text">
+                Start with a blank page or a template. You can change everything, then publish it and send the link.
+              </p>
+            </div>
+            <TemplatePicker {...newForm} />
+          </>
         )}
         {Boolean(items?.length) && (
           <table className="table table--forms">
@@ -105,6 +106,18 @@ export function FormsPage() {
           </table>
         )}
       </main>
+      {choosing && (
+        <Dialog
+          title="Start a new form"
+          onClose={() => {
+            if (newForm.starting) return;
+            newForm.reset();
+            setChoosing(false);
+          }}
+        >
+          <TemplatePicker {...newForm} />
+        </Dialog>
+      )}
       {deleting && (
         <ConfirmDialog
           title={`Delete “${deleting.title || "Untitled"}”?`}

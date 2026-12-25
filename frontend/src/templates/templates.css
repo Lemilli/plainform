@@ -1,0 +1,184 @@
+/* Cards for starting a form. The preview gets its colours from the accent-* and background-* classes. */
+.templates > .error {
+  margin: 0 0 var(--space-4);
+}
+.templates__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--answer-width-short) - var(--space-3)), 1fr));
+  gap: var(--space-4);
+}
+.templates__grid > li {
+  display: flex;
+}
+.template {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  overflow: hidden;
+  padding: 0;
+  border: var(--border-line);
+  border-radius: var(--radius-m);
+  background: var(--color-surface);
+  text-align: left;
+}
+.template:hover {
+  border-color: var(--color-text);
+}
+.template[aria-disabled="true"] {
+  border-color: var(--color-border);
+  cursor: default;
+}
+.template[aria-disabled="true"]:not(:has(.icon--spin)) {
+  opacity: 0.6;
+}
+.template__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+}
+.template__name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-snug);
+}
+.template__description {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-snug);
+}
+
+.template__preview {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-2);
+  height: var(--long-answer-height);
+  padding: var(--space-3) var(--space-5);
+  overflow: hidden;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+.template__preview--blank {
+  align-items: center;
+  background: var(--color-surface-quiet);
+  color: var(--color-text-muted);
+}
+
+/* The sketch of a form inside a preview */
+.sketch__title {
+  width: 60%;
+  height: var(--space-2);
+  border-radius: var(--radius-s);
+  background: var(--color-text);
+}
+.sketch__progress {
+  width: 100%;
+  height: var(--space-1);
+  margin-bottom: var(--space-2);
+  border-radius: var(--radius-full);
+  background: linear-gradient(to right, var(--color-accent) 35%, var(--color-border) 35%);
+}
+.sketch__question {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.sketch__line {
+  width: 45%;
+  height: var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--color-text-muted);
+}
+.sketch__line--option {
+  width: 35%;
+  background: var(--color-border-field);
+}
+.sketch__field {
+  height: var(--space-3);
+  border: 1px solid var(--color-border-field);
+  border-radius: var(--radius-s);
+}
+.sketch__field--long {
+  height: var(--space-5);
+}
+.sketch__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.sketch__star {
+  width: var(--icon-size);
+  height: var(--icon-size);
+  color: var(--color-accent);
+}
+.sketch__star.is-on {
+  fill: currentColor;
+}
+.sketch__row--scale {
+  gap: var(--space-0);
+}
+.sketch__step {
+  flex: 1;
+  height: var(--space-4);
+  border: 1px solid var(--color-border-field);
+  border-radius: var(--space-0);
+}
+.sketch__mark {
+  width: var(--space-2);
+  height: var(--space-2);
+  border: 1px solid var(--color-border-field);
+  border-radius: var(--space-0);
+}
+.sketch__mark--single_choice {
+  border-radius: var(--radius-full);
+}
+:is(.sketch__step, .sketch__mark).is-on {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+}
+.sketch__button {
+  width: var(--space-6);
+  height: var(--space-3);
+  border-radius: var(--radius-s);
+  background: var(--color-accent);
+}
+
+/* The dialog is wide enough for four cards. */
+dialog.dialog:has(.templates) {
+  max-width: min(var(--list-width), calc(100vw - 2 * var(--space-4)));
+}
+.dialog .templates {
+  margin-top: var(--space-5);
+}
+
+/* Phones: one compact row per template */
+@media (max-width: 600px) {
+  .templates__grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+  .template {
+    flex-direction: row;
+  }
+  .template__preview {
+    width: calc(var(--space-9) + var(--space-3));
+    height: auto;
+    min-height: var(--space-9);
+    padding: var(--space-2) var(--space-3);
+    border-right: 1px solid var(--color-border);
+    border-bottom: 0;
+  }
+  .template__text {
+    flex: 1;
+    justify-content: center;
+    min-width: 0;
+  }
+  .sketch__star {
+    width: var(--space-3);
+    height: var(--space-3);
+  }
+}

@@ -1,28 +1,30 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Download, Share, Trash2, X } from "lucide-react";
-import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router";
+import { useEffect, useRef, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router";
 import { ApiError, api } from "../api/client";
-import type { AnswerValue, ResponsesPage as Page } from "../api/types";
+import type { AnswerValue, QuestionKind, ResponsesPage as Page } from "../api/types";
+import { Summary } from "../summary/Summary";
+import { type View, ViewSwitch } from "../summary/ViewSwitch";
+import { answerText } from "../ui/answerText";
 import { CopyLink } from "../ui/CopyLink";
 import { ConfirmDialog } from "../ui/Dialog";
-import { countResponses, formatDateTime, formatDay } from "../ui/format";
+import { countResponses, formatDateTime } from "../ui/format";
 import { FormTopBar } from "../ui/FormTopBar";
 import { Message } from "../ui/Message";
 import { ShareDialog } from "../ui/ShareDialog";
 
-const show = (value: AnswerValue | undefined) => {
-  if (Array.isArray(value)) return value.join(", ");
-  // Goes by the value, not the column: a question may have been another kind when it was answered.
-  return typeof value === "string" ? formatDay(value) : String(value ?? "");
-};
-
 export function ResponsesPage() {
   const { id = "" } = useParams();
   const queryClient = useQueryClient();
+  const [params, setParams] = useSearchParams();
+  const view: View = params.get("view") === "summary" ? "summary" : "table";
+  const tableLink = useRef<HTMLAnchorElement>(null);
   const [page, setPage] = useState(1);
   const [openId, setOpenId] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
+  // An open response belongs to the table.
+  useEffect(() => setOpenId(null), [view]);
   // Not the editor's key: the editor must always start from the latest draft.
   const formKey = ["form-info", id];
   const form = useQuery({ queryKey: formKey, queryFn: () => api.getForm(id), staleTime: 0 });
@@ -84,64 +86,80 @@ export function ResponsesPage() {
       ) : (
         <main className="app app--wide">
           <div className="app__head">
-            <h1 className="app__title app__title--small">{countResponses(total)}</h1>
+            <div className="responses-head">
+              <h1 className="app__title app__title--small">{countResponses(total)}</h1>
+              <ViewSwitch view={view} tableLink={tableLink} />
+            </div>
             <a className="btn" href={api.csvUrl(id)} download>
               <Download className="icon" aria-hidden />
               Download CSV
             </a>
           </div>
-          <div className="table-scroll">
-            <table className="table table--responses" style={{ minWidth: 180 + columns.length * 190 }}>
-              <thead>
-                <tr>
-                  <th scope="col" style={{ width: 180 }}>
-                    Submitted
-                  </th>
-                  {columns.map((column) => (
-                    <th scope="col" key={column.question_id} className={column.removed ? "is-removed" : ""}>
-                      {column.title}
-                      {column.removed && (
-                        <>
-                          <br />
-                          <span className="tag">Removed</span>
-                        </>
-                      )}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((item) => (
-                  <tr key={item.id} aria-selected={item.id === openId} onClick={() => setOpenId(item.id)}>
-                    <th scope="row">
-                      <button type="button" className="row-open">
-                        {formatDateTime(item.submitted_at)}
-                      </button>
-                    </th>
-                    {columns.map(({ question_id, removed }) => (
-                      <td key={question_id} className={removed ? "is-removed" : ""}>
-                        {question_id in item.answers ? show(item.answers[question_id]) : <NoAnswer />}
-                      </td>
+          {view === "summary" ? (
+            <Summary
+              formId={id}
+              onShowTable={() => {
+                setParams({});
+                // The button that was clicked is about to disappear.
+                tableLink.current?.focus();
+              }}
+            />
+          ) : (
+            <>
+              <div className="table-scroll">
+                <table className="table table--responses" style={{ minWidth: 180 + columns.length * 190 }}>
+                  <thead>
+                    <tr>
+                      <th scope="col" style={{ width: 180 }}>
+                        Submitted
+                      </th>
+                      {columns.map((column) => (
+                        <th scope="col" key={column.question_id} className={column.removed ? "is-removed" : ""}>
+                          {column.title}
+                          {column.removed && (
+                            <>
+                              <br />
+                              <span className="tag">Removed</span>
+                            </>
+                          )}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {items.map((item) => (
+                      <tr key={item.id} aria-selected={item.id === openId} onClick={() => setOpenId(item.id)}>
+                        <th scope="row">
+                          <button type="button" className="row-open">
+                            {formatDateTime(item.submitted_at)}
+                          </button>
+                        </th>
+                        {columns.map(({ question_id, kind, removed }) => (
+                          <td key={question_id} className={removed ? "is-removed" : ""}>
+                            <Answer value={item.answers[question_id]} kind={kind} />
+                          </td>
+                        ))}
+                      </tr>
                     ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {lastPage > 1 && (
-            <nav className="pager" aria-label="Pages">
-              <p className="pager__text">
-                Page {page} of {lastPage}
-              </p>
-              <button type="button" className="btn" disabled={page === 1} onClick={() => setPage(page - 1)}>
-                <ChevronLeft className="icon" aria-hidden />
-                Newer
-              </button>
-              <button type="button" className="btn" disabled={page >= lastPage} onClick={() => setPage(page + 1)}>
-                Older
-                <ChevronRight className="icon" aria-hidden />
-              </button>
-            </nav>
+                  </tbody>
+                </table>
+              </div>
+              {lastPage > 1 && (
+                <nav className="pager" aria-label="Pages">
+                  <p className="pager__text">
+                    Page {page} of {lastPage}
+                  </p>
+                  <button type="button" className="btn" disabled={page === 1} onClick={() => setPage(page - 1)}>
+                    <ChevronLeft className="icon" aria-hidden />
+                    Newer
+                  </button>
+                  <button type="button" className="btn" disabled={page >= lastPage} onClick={() => setPage(page + 1)}>
+                    Older
+                    <ChevronRight className="icon" aria-hidden />
+                  </button>
+                </nav>
+              )}
+            </>
           )}
         </main>
       )}
@@ -171,7 +189,8 @@ export function ResponsesPage() {
   );
 }
 
-const NoAnswer = () => <span className="no-answer">No answer</span>;
+const Answer = ({ value, kind }: { value?: AnswerValue; kind: QuestionKind }) =>
+  value === undefined ? <span className="no-answer">No answer</span> : answerText(value, kind);
 
 type PanelProps = {
   formId: string;
@@ -205,15 +224,13 @@ function ResponsePanel({ formId, columns, response, onClose, onDeleted }: PanelP
       </div>
       <div className="panel__body">
         <dl className="answers">
-          {columns.map(({ question_id, title, removed }) => (
+          {columns.map(({ question_id, title, kind, removed }) => (
             <div key={question_id}>
               <dt>
                 {title}
                 {removed && <span className="tag">Removed</span>}
               </dt>
-              <dd className="answer">
-                {question_id in response.answers ? show(response.answers[question_id]) : <NoAnswer />}
-              </dd>
+              <dd className="answer"><Answer value={response.answers[question_id]} kind={kind} /></dd>
             </div>
           ))}
         </dl>
