@@ -6,9 +6,9 @@
 
 ![The editor, with a form open and the design panel beside it](docs/images/editor.png)
 
-| One question at a time | Answers as a summary | Works on phones |
+| Forms with a cover and logo | One question at a time | Answers as a summary |
 |---|---|---|
-| ![A single question filling the screen](docs/images/steps.png) | ![Charts and averages for each question](docs/images/summary.png) | ![A form on a phone](docs/images/phone.png) |
+| ![A form with a cover picture and logo on a phone](docs/images/phone.png) | ![A star rating question filling the screen](docs/images/steps.png) | ![Average rating and bar charts](docs/images/summary.png) |
 
 ## What it does
 
