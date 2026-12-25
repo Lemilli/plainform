@@ -63,13 +63,17 @@ Three decisions shape most of the code:
 - **Publishing makes a frozen copy.** Edits stay private until the next publish, and old answers stay readable after a question changes.
 - **Every save carries a revision number.** If the same form is open in two tabs, the older tab cannot overwrite the newer one.
 
+## Deploy it
+
+[render.yaml](render.yaml) describes a free Render service. Create a Blueprint from this repository and enter the address of a PostgreSQL database when Render asks for `DATABASE_URL`. Render generates the other secrets. The demo password is then shown in the service's environment settings.
+
 ## Settings
 
 | Variable | Purpose |
 |---|---|
 | `SECRET_KEY` | Required. A long random value. |
 | `DATABASE_URL` | Required. A PostgreSQL address. |
-| `ALLOWED_HOSTS` | Host names, separated by commas. |
+| `ALLOWED_HOSTS` | Host names, separated by commas. Render's own host name is added automatically. |
 | `BEHIND_PROXY` | Set to `1` when the host ends HTTPS in front of the app, as most platforms do. Without it, login and saving fail there. |
 | `PROXY_COUNT` | How many addresses the host adds to `X-Forwarded-For`. Default `1`. If it is wrong, visitors share one rate limit. |
 | `DEMO_EMAIL`, `DEMO_PASSWORD` | Creates the demo account with sample forms on start. |

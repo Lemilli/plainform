@@ -1,0 +1,21 @@
+# Render Blueprint: one free web service built from the Dockerfile.
+# No secrets here. Render generates or asks for them, and keeps them.
+services:
+  - type: web
+    name: plainform
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /api/health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL # PostgreSQL address, for example from Neon
+        sync: false
+      - key: BEHIND_PROXY
+        value: "1"
+      - key: DEMO_EMAIL
+        value: demo@plainform.test
+      - key: DEMO_PASSWORD
+        generateValue: true
