@@ -19,6 +19,8 @@ services:
     environment:
       SECRET_KEY: local-production-check-only
       DATABASE_URL: postgres://plainform:local-only@db:5432/plainform
+      DEMO_EMAIL: demo@plainform.test
+      DEMO_PASSWORD: local-demo-only
       SECURE_COOKIES: "0" # plain http on localhost
     ports: ["127.0.0.1:8020:8000"]
     depends_on: { db: { condition: service_healthy } }

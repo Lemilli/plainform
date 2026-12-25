@@ -47,6 +47,7 @@ function Editor({ initial, onReload }: { initial: FormDetail; onReload: () => vo
   const [preview, setPreview] = useState<{ title: string; doc: FormDoc; done: boolean } | null>(null);
   const [title, setTitle] = useState(initial.title);
   const [status, setStatus] = useState<SaveStatus>("saved");
+  const [refusal, setRefusal] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [canPublish, setCanPublish] = useState(() => questionsIn(initial.draft_doc).length > 0);
   const [sharing, setSharing] = useState<"published" | "opened" | null>(null);
@@ -56,7 +57,12 @@ function Editor({ initial, onReload }: { initial: FormDetail; onReload: () => vo
         revision: initial.revision,
         save: (patch) => api.saveForm(initial.id, patch),
         isConflict: (error) => error instanceof ApiError && error.code === "stale_revision",
-        onStatus: setStatus,
+        onStatus: (next, error) => {
+          setStatus(next);
+          // Trying again helps with a lost connection, but not when the server refused the form.
+          const refused = error instanceof ApiError && error.status >= 400 && error.status < 500;
+          setRefusal(refused ? error.message : "");
+        },
         onSaved: (result) => setForm((current) => ({ ...current, ...result })),
       }),
   );
@@ -199,7 +205,13 @@ function Editor({ initial, onReload }: { initial: FormDetail; onReload: () => vo
             </button>
           </div>
         )}
-        {publish.error && status !== "conflict" && (problems > 0 || !isInvalidForm(publish.error)) && (
+        {refusal && (
+          <div className="notice notice--bar notice--error" role="alert">
+            <CircleAlert className="icon" aria-hidden />
+            <p className="notice__text">Your last changes aren't saved. {refusal}</p>
+          </div>
+        )}
+        {publish.error && !refusal && status !== "conflict" && (problems > 0 || !isInvalidForm(publish.error)) && (
           <div className="notice notice--bar notice--error" role="alert">
             <CircleAlert className="icon" aria-hidden />
             <p className="notice__text">

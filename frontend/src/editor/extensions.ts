@@ -10,7 +10,12 @@ export function createExtensions(slash?: SlashStore): Extensions {
   return [
     StarterKit.configure({
       heading: { levels: [1, 2, 3] },
-      link: { openOnClick: false, defaultProtocol: "https", protocols: ["mailto"] },
+      link: {
+        openOnClick: false,
+        defaultProtocol: "https",
+        // The server refuses to save any other kind, so a pasted one becomes plain text.
+        isAllowedUri: (url) => /^(https?:\/\/|mailto:)\S/i.test(url),
+      },
       dropcursor: { width: 3, color: false, class: "drop-cursor" },
       blockquote: false,
       bulletList: false,

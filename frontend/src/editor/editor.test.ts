@@ -133,6 +133,17 @@ describe("copy and paste", () => {
   });
 });
 
+describe("pasted links", () => {
+  it("keeps web and mail links and drops the rest, which the server would refuse", () => {
+    open(paragraph());
+    editor.commands.setContent(
+      '<p><a href="https://a.com">a</a> <a href="tel:123">b</a> <a href="/x">c</a> <a href="mailto:a@b.co">d</a></p>',
+    );
+    const linked = blocks()[0]!.content!.filter((part) => part.marks?.some((mark) => mark.type === "link"));
+    expect(linked.map((part) => "text" in part && part.text)).toEqual(["a", "d"]);
+  });
+});
+
 describe("menu search", () => {
   const find = (query: string) => {
     const items = filterItems(query);

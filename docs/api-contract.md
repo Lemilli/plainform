@@ -14,6 +14,8 @@ The agreement between the Django backend and the React frontend. Change this fil
 { "code": "invalid_answers", "message": "Some answers need attention.", "errors": { "<question_id>": "Please enter a valid email." } }
 ```
 
+- General codes: `400 invalid_json` or `invalid_request`, `401 not_authenticated`, `403 csrf_failed`, `404 not_found`, `405 method_not_allowed`, `413 too_large`, `415 unsupported_media_type`, `429 rate_limited`.
+
 ## Form document
 
 The draft is Tiptap JSON. The title is a separate field, not part of the document.
@@ -107,6 +109,7 @@ type FormDetail = FormSummary & {
 
 - **Autosave:** the client sends the last revision it received. If the draft changed elsewhere, the server saves nothing and returns `409`. The client then offers to reload.
 - **Publish checks:** at least one question, every question has a title, question ids are unique, and choice questions have at least one option with no blank or repeated labels.
+- `has_unpublished_changes` is false until the form is first published.
 - **Publishing** freezes the title, the document and the question list as a new version. The public link never changes. A closed form stays closed.
 
 ## Public form (no login)

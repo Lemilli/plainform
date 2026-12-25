@@ -7,7 +7,7 @@ type Options = {
   revision: number;
   save: (patch: Draft & { revision: number }) => Promise<SaveResult>;
   isConflict: (error: unknown) => boolean;
-  onStatus: (status: SaveStatus) => void;
+  onStatus: (status: SaveStatus, error?: unknown) => void;
   onSaved?: (result: SaveResult) => void;
   delay?: number;
 };
@@ -82,7 +82,7 @@ export class Autosaver {
           this.conflicted = true;
           this.options.onStatus("conflict");
         } else {
-          this.options.onStatus("error");
+          this.options.onStatus("error", error);
           const delay = RETRY_DELAYS[Math.min(this.failures, RETRY_DELAYS.length - 1)]!;
           this.failures += 1;
           this.schedule(delay);
