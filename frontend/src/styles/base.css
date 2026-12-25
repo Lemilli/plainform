@@ -75,6 +75,9 @@ dialog.dialog::backdrop {
 .panel--fixed .panel__body {
   overflow: auto;
 }
+.notice--bar.topbar--sticky {
+  min-height: var(--topbar-height);
+}
 .topbar--sticky {
   position: sticky;
   z-index: 10;

@@ -150,8 +150,8 @@
   height: 4px;
   background: var(--color-border);
 }
+/* Below the bar that says this is a preview. */
 .is-preview .progress {
-  position: sticky;
   top: var(--topbar-height);
 }
 .progress__bar {
