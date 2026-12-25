@@ -62,6 +62,12 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 if FRONTEND_DIST.exists():
     WHITENOISE_ROOT = FRONTEND_DIST
 
+
+def WHITENOISE_IMMUTABLE_FILE_TEST(path: str, url: str) -> bool:
+    """Vite puts a content hash in these file names, so browsers may keep them for good."""
+    return url.startswith("/assets/")
+
+
 # Hosting platforms end HTTPS at a proxy. Only trust its headers when told to.
 BEHIND_PROXY = env_flag("BEHIND_PROXY")
 if BEHIND_PROXY:

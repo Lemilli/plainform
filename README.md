@@ -1,0 +1,79 @@
+# Plainform
+
+A small form builder that works like a document. You type a form, press `/` to add questions, publish it and share the link. Anyone can answer without an account, and the answers show up in a table.
+
+It is a simplified take on [Tally](https://tally.so), built as an MVP. "Plainform" is a working name.
+
+- What it is and why it is built this way: [docs/product-description.md](docs/product-description.md)
+- Plan and scope: [docs/plan.md](docs/plan.md)
+- API contract: [docs/api-contract.md](docs/api-contract.md)
+
+## Run it
+
+You need Docker.
+
+```bash
+docker compose up
+```
+
+Open http://localhost:5180 and choose **Try the demo account**, or sign up. The first start downloads packages and can take a few minutes.
+
+To run the production image instead, where one container serves everything:
+
+```bash
+docker compose -f compose.prod.yml up --build
+```
+
+Open http://localhost:8020. This setup keeps no data once its containers are removed.
+
+## Test it
+
+```bash
+docker compose run --rm api pytest -q
+```
+
+```bash
+cd frontend && npm ci && npm test && npm run build
+```
+
+GitHub Actions runs the same checks on every push to `main`.
+
+## How it is built
+
+| Part | Technology |
+|---|---|
+| API | Django 6.1, Django REST Framework, PostgreSQL 17 |
+| Interface | React 19, TypeScript, Vite, Tiptap for the editor |
+| Delivery | One Docker image: Django serves the API and the built interface |
+
+```
+backend/
+  accounts/   sign-up, login, demo login
+  forms/      documents, publishing, public forms, responses, CSV
+  config/     settings, errors, size and rate limits
+frontend/src/
+  editor/     document editor, question block, menus, autosave
+  form/       filling in a form, used by the public page and the preview
+  pages/      one file per page
+```
+
+Three decisions shape most of the code:
+
+- **A form is a document.** The draft is stored as one JSON document, not as a table of questions.
+- **Publishing makes a frozen copy.** Edits stay private until the next publish, and old answers stay readable after a question changes.
+- **Every save carries a revision number.** If the same form is open in two tabs, the older tab cannot overwrite the newer one.
+
+## Settings
+
+| Variable | Purpose |
+|---|---|
+| `SECRET_KEY` | Required. A long random value. |
+| `DATABASE_URL` | Required. A PostgreSQL address. |
+| `ALLOWED_HOSTS` | Host names, separated by commas. |
+| `BEHIND_PROXY` | Set to `1` when the host ends HTTPS in front of the app. |
+| `PROXY_COUNT` | How many proxies the host has in front of the app. Default `1`. |
+| `DEMO_EMAIL`, `DEMO_PASSWORD` | Creates the demo account with sample forms on start. |
+| `SECURE_COOKIES` | On by default. Set to `0` only for plain HTTP on your own machine. |
+| `PORT` | Default `8000`. |
+
+The container applies database migrations when it starts. `GET /api/health` answers without using the database, so an uptime monitor does not keep the database awake.

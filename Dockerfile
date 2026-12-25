@@ -19,9 +19,10 @@ COPY backend/ ./
 FROM backend AS production
 COPY backend/ ./
 COPY --from=frontend /app/dist ./frontend_dist
-RUN SECRET_KEY=build DATABASE_URL=sqlite://:memory: python manage.py collectstatic --noinput \
+RUN python -m whitenoise.compress --quiet frontend_dist \
+    && SECRET_KEY=build DATABASE_URL=sqlite://:memory: python manage.py collectstatic --noinput \
     && useradd --system app
 USER app
 EXPOSE 8000
 ENTRYPOINT ["./entrypoint.sh"]
-CMD ["sh", "-c", "gunicorn config.wsgi --bind 0.0.0.0:${PORT:-8000} --workers 2 --threads 4 --access-logfile -"]
+CMD ["sh", "-c", "gunicorn config.wsgi --bind 0.0.0.0:${PORT:-8000} --workers 2 --threads 4 --no-control-socket --access-logfile -"]
