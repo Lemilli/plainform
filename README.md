@@ -1,6 +1,8 @@
 # Plainform
 
-A small form builder that works like a document. You type a form, press `/` to add questions, publish it and share the link. Anyone can answer without an account, and the answers show up in a table.
+A small form builder that works like a document. You type a form or start from a template, press `/` to add questions, choose a design, publish it and share the link. Anyone can answer without an account, on one page or one question at a time. The answers show up as a table and as a summary with charts.
+
+**Try it:** https://plainform.onrender.com. Choose "Try the demo account". It runs on free hosting, so the first visit after a quiet time can take up to a minute.
 
 It is a simplified take on [Tally](https://tally.so), built as an MVP. "Plainform" is a working name.
 
@@ -54,6 +56,9 @@ backend/
 frontend/src/
   editor/     document editor, question block, menus, autosave
   form/       filling in a form, used by the public page and the preview
+  design/     colours, backgrounds, fonts and the design panel
+  templates/  ready-made forms
+  summary/    charts and averages per question
   pages/      one file per page
 ```
 

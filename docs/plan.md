@@ -11,20 +11,21 @@ Related files: [Tally research](tally-research.md), [API contract](api-contract.
 - Sign-up, login, and a demo account with sample data
 - My forms: create, rename, delete, copy link, close and reopen
 - Document editor: free text, headings, dividers, `/` menu, block menu, drag to reorder, autosave
-- Seven question types: short answer, long answer, multiple choice, checkboxes, number, email, date
+- Ten question types: short answer, long answer, multiple choice, checkboxes, dropdown, rating, opinion scale, number, email, date
 - Preview, publish, and republish without changing the link
 - Public form that works on phones, with clear errors and a thank-you page
 - Responses table, single response view, delete, CSV export
+- Added after the first version worked: templates, form designs, one question at a time, answer summary
 
 ## Left out
 
 | Feature | Why |
 |---|---|
-| Conditional logic, multi-page forms | The strongest next step, but too large for this budget |
+| Conditional logic | The strongest next step, but too large for this budget |
 | File uploads | Needs file storage and abuse protection |
 | Email verification, password reset, notifications | Needs an email provider |
-| Themes, logos, custom thank-you pages | Not needed to prove the main flow |
-| Insights, integrations, teams | Useful once people collect real responses |
+| Logos, custom thank-you pages | Not needed to prove the main flow |
+| Integrations, teams | Useful once people collect real responses |
 
 ## Steps
 
@@ -54,7 +55,7 @@ Steps 2, 3 and 4 run at the same time. The contract keeps them compatible.
 6. **Several reviewers share the demo account.** Outdated saves are refused, and the sample form is restored if deleted.
 7. **Secrets end up in the session logs.** Passwords and database addresses never go in the chat. Logs are checked before sending.
 
-## Decided later
+## Decided along the way
 
-- **Hosting:** the current candidate is Render's free tier with a free Neon database. Render's own free database expires after 30 days.
+- **Hosting:** Render's free tier with Render's own free database, which expires 30 days after it was created (decided on 25 December 2026).
 - **Name:** "Plainform" is a placeholder. Check that it is free to use before launch.

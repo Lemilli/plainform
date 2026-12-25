@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { LoaderCircle, Plus, Star } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { api } from "../api/client";
 import type { QuestionKind } from "../api/types";
@@ -12,19 +12,24 @@ import "./templates.css";
 /** Creates a form, blank or from a template, and opens it in the editor. */
 export function useStartForm() {
   const navigate = useNavigate();
-  // Set on the click itself and kept until the editor opens, so a second click never makes a second form.
   const [starting, setStarting] = useState<string | null>(null);
+  // Locks at once, unlike state, and stays locked until the editor opens: one click, one form.
+  const locked = useRef(false);
   const create = useMutation({
     mutationFn: (template?: Template) => api.createForm(template && buildForm(template)),
     onSuccess: (form) => navigate(`/forms/${form.id}/edit`),
-    onError: () => setStarting(null),
+    onError: () => {
+      locked.current = false;
+      setStarting(null);
+    },
   });
   return {
     starting,
     error: create.error,
     reset: create.reset,
     start: (template?: Template) => {
-      if (starting) return;
+      if (locked.current) return;
+      locked.current = true;
       setStarting(template?.id ?? "blank");
       create.mutate(template);
     },
