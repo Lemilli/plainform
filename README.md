@@ -1,14 +1,25 @@
 # Plainform
 
-A small form builder that works like a document. You type a form or start from a template, press `/` to add questions, choose a design, publish it and share the link. Anyone can answer without an account, on one page or one question at a time. The answers show up as a table and as a summary with charts.
+**Forms you write like a document.** Type, press `/` to add a question, publish, and share the link. People answer on any device without an account.
 
-**Try it:** https://plainform.onrender.com. Choose "Try the demo account". It runs on free hosting, so the first visit after a quiet time can take up to a minute.
+**[Try it live](https://plainform.onrender.com)** and choose "Try the demo account". It runs on free hosting, so the first visit after a quiet time can take up to a minute.
 
-It is a simplified take on [Tally](https://tally.so), built as an MVP. "Plainform" is a working name.
+![The editor, with a form open and the design panel beside it](docs/images/editor.png)
 
-- What it is and why it is built this way: [docs/product-description.md](docs/product-description.md)
-- Plan and scope: [docs/plan.md](docs/plan.md)
-- API contract: [docs/api-contract.md](docs/api-contract.md)
+| One question at a time | Answers as a summary | Works on phones |
+|---|---|---|
+| ![A single question filling the screen](docs/images/steps.png) | ![Charts and averages for each question](docs/images/summary.png) | ![A form on a phone](docs/images/phone.png) |
+
+## What it does
+
+- **Editor:** ten question types, headings, text and pictures, with drag to reorder, undo and autosave
+- **Follow-ups:** show a question or a text only for certain earlier answers
+- **Design:** colours, backgrounds, fonts, a cover picture and a logo. Every colour combination is tested for readable contrast.
+- **Two layouts:** the whole form on one page, or one question at a time
+- **Sharing:** a link that never changes, and a QR code to print
+- **Responses:** a table, a summary with charts, CSV download, and a marker for new ones
+- **Safe editing:** changes stay private until you publish again, and old answers stay readable after a question changes
+- **Templates** for sign-ups, feedback, orders, job applications, course evaluations and contact forms
 
 ## Run it
 
@@ -18,15 +29,15 @@ You need Docker.
 docker compose up
 ```
 
-Open http://localhost:5180 and choose **Try the demo account**, or sign up. The first start downloads packages and can take a few minutes.
+Open http://localhost:5180. The first start downloads packages and can take a few minutes.
 
-To run the production image instead, where one container serves everything:
+To run the production image instead:
 
 ```bash
 docker compose -f compose.prod.yml up --build
 ```
 
-Open http://localhost:8020. This setup keeps no data once its containers are removed.
+Open http://localhost:8020.
 
 ## Test it
 
@@ -38,55 +49,40 @@ docker compose run --rm api pytest -q
 cd frontend && npm ci && npm test && npm run build
 ```
 
-GitHub Actions runs the same checks on every push to `main`.
-
 ## How it is built
 
-| Part | Technology |
-|---|---|
-| API | Django 6.1, Django REST Framework, PostgreSQL 17 |
-| Interface | React 19, TypeScript, Vite, Tiptap for the editor |
-| Delivery | One Docker image: Django serves the API and the built interface |
+Django and PostgreSQL serve an API and the built React app from a single Docker image. The editor is based on Tiptap.
 
 ```
 backend/
-  accounts/   sign-up, login, demo login
-  forms/      documents, publishing, public forms, responses, CSV
-  config/     settings, errors, size and rate limits
+  accounts/    sign-up and login
+  forms/       documents, conditions, publishing, answers, summary, pictures
+  config/      settings, errors, limits
 frontend/src/
-  editor/     document editor, question block, menus, autosave
-  form/       filling in a form, used by the public page and the preview
-  design/     colours, backgrounds, fonts and the design panel
-  templates/  ready-made forms
-  summary/    charts and averages per question
-  pages/      one file per page
+  editor/      the document editor
+  form/        filling in a form
+  design/      themes and the design panel
+  templates/   ready-made forms
+  summary/     charts and averages
+docs/
+  api-contract.md
 ```
 
-Three decisions shape most of the code:
+Three ideas shape the code:
 
-- **A form is a document.** The draft is stored as one JSON document, not as a table of questions.
-- **Publishing makes a frozen copy.** Edits stay private until the next publish, and old answers stay readable after a question changes.
-- **Every save carries a revision number.** If the same form is open in two tabs, the older tab cannot overwrite the newer one.
+- **A form is one document**, stored as JSON, not a table of questions.
+- **Publishing freezes a copy.** Answers always belong to the version that was answered.
+- **Every save carries a revision number**, so an old tab cannot overwrite newer work.
 
 ## Deploy it
 
-[render.yaml](render.yaml) describes a free Render service with a free database. Create a Blueprint from this repository and Render sets up both, including the secrets. The demo password is then shown in the service's environment settings.
-
-Without a GitHub connection in Render, updates don't deploy by themselves. Choose **Manual Deploy**, then **Deploy latest commit**. After a change to `render.yaml`, use **Manual sync** on the Blueprint page.
-
-Render's free database expires 30 days after it is created. To keep the data, upgrade it or point `DATABASE_URL` to another PostgreSQL server.
-
-## Settings
+[render.yaml](render.yaml) sets up a free web service and database on Render: create a Blueprint from this repository. Without a GitHub connection in Render, later updates need **Manual Deploy**, and changes to `render.yaml` need **Manual sync**. Render's free database expires 30 days after it was created.
 
 | Variable | Purpose |
 |---|---|
-| `SECRET_KEY` | Required. A long random value. |
-| `DATABASE_URL` | Required. A PostgreSQL address. |
-| `ALLOWED_HOSTS` | Host names, separated by commas. Render's own host name is added automatically. |
-| `BEHIND_PROXY` | Set to `1` when the host ends HTTPS in front of the app, as most platforms do. Without it, login and saving fail there. |
-| `PROXY_COUNT` | How many addresses the host adds to `X-Forwarded-For`. Default `1`. If it is wrong, visitors share one rate limit. |
-| `DEMO_EMAIL`, `DEMO_PASSWORD` | Creates the demo account with sample forms on start. |
-| `SECURE_COOKIES` | On by default. Set to `0` only for plain HTTP on your own machine. |
-| `PORT` | Default `8000`. |
-
-The container applies database migrations when it starts. `GET /api/health` answers without using the database, so an uptime monitor does not keep the database awake.
+| `SECRET_KEY`, `DATABASE_URL` | Required |
+| `ALLOWED_HOSTS` | Host names, separated by commas. Render's own is added automatically. |
+| `BEHIND_PROXY` | `1` when the host ends HTTPS in front of the app. Login fails there without it. |
+| `PROXY_COUNT` | How many addresses the host adds to `X-Forwarded-For`. If it is wrong, visitors share one rate limit. |
+| `DEMO_EMAIL`, `DEMO_PASSWORD` | Create a demo account with sample forms |
+| `SECURE_COOKIES` | `0` only for plain HTTP on your own machine |

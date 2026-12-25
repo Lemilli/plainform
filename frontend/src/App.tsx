@@ -13,7 +13,8 @@ import { AuthPage } from "./pages/AuthPage";
 import { FormsPage } from "./pages/FormsPage";
 import { ResponsesPage } from "./pages/ResponsesPage";
 import { PublicFormPage } from "./pages/PublicFormPage";
-import { Message } from "./ui/Message";
+import { Loading, Message } from "./ui/Message";
+import { Toaster } from "./ui/toast";
 
 /** When the session has ended, forget the user. RequireUser then shows the login page. */
 function onError(error: Error) {
@@ -51,7 +52,7 @@ function RequireUser() {
       </Message>
     );
   }
-  if (!data) return null;
+  if (!data) return <Loading />;
   if (!data.user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   return <Outlet />;
 }
@@ -96,12 +97,15 @@ const pages: RouteObject[] = [
   },
 ];
 
-const router = createBrowserRouter([{ errorElement: <PageError />, children: pages }]);
+const router = createBrowserRouter([
+  { errorElement: <PageError />, HydrateFallback: Loading, children: pages },
+]);
 
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
+      <Toaster />
     </QueryClientProvider>
   );
 }

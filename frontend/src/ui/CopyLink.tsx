@@ -28,7 +28,14 @@ export function CopyLink({ publicId }: { publicId: string }) {
   return (
     <>
       <div className="copy-row">
-        <input ref={input} className="field" readOnly value={url} aria-label="Form link" onFocus={(e) => e.target.select()} />
+        <input
+          ref={input}
+          className="field"
+          readOnly
+          value={url}
+          aria-label="Form link"
+          onFocus={(e) => e.target.select()}
+        />
         <button type="button" className="btn btn--primary" onClick={copy}>
           {state === "copied" ? <Check className="icon" aria-hidden /> : <Copy className="icon" aria-hidden />}
           <span role="status">{state === "copied" ? "Copied" : "Copy link"}</span>

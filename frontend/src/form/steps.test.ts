@@ -9,7 +9,7 @@ const question = (id: string): Block => ({
 });
 const doc = (...content: Block[]): FormDoc => ({ type: "doc", content });
 const shape = (title: string, form: FormDoc) =>
-  toSteps(title, form).map((step) => [step.text.length, step.question?.attrs.id ?? null]);
+  toSteps(title, form.content).map((step) => [step.text.length, step.question?.attrs.id ?? null]);
 
 it("starts with a welcome screen and keeps text with its question", () => {
   expect(shape("Title", doc(text("Intro"), question("a"), text("About b"), question("b"), text("Bye")))).toEqual([

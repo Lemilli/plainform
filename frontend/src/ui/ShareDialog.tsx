@@ -2,12 +2,13 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
 import { api } from "../api/client";
 import type { FormDetail } from "../api/types";
-import { CopyLink } from "./CopyLink";
+import { CopyLink, publicUrl } from "./CopyLink";
 import { Dialog } from "./Dialog";
 import { ErrorText } from "./ErrorText";
+import { QrCode } from "./QrCode";
 
 type Props = {
-  form: Pick<FormDetail, "id" | "public_id" | "status">;
+  form: Pick<FormDetail, "id" | "title" | "public_id" | "status">;
   justPublished?: boolean;
   onChange: (form: FormDetail) => void;
   onClose: () => void;
@@ -29,6 +30,7 @@ export function ShareDialog({ form, justPublished, onChange, onClose }: Props) {
     <Dialog title={justPublished ? "Your form is published" : "Share your form"} onClose={onClose}>
       <p className="dialog__text">Anyone with this link can fill in the form. They don't need an account.</p>
       <CopyLink publicId={form.public_id} />
+      <QrCode url={publicUrl(form.public_id)} fileName={form.title} />
       <div className="dialog__row">
         <div>
           <p className="dialog__row-title" id="accepting">

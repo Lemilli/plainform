@@ -1,20 +1,25 @@
 import type { Editor } from "@tiptap/core";
 import { NodeSelection, type Transaction } from "@tiptap/pm/state";
-import { Asterisk, Check, ChevronRight, Copy, GripVertical, Plus, Repeat2, Trash2 } from "lucide-react";
-import { type DragEvent, type KeyboardEvent, type RefObject, useCallback, useEffect, useRef, useState } from "react";
-import type { QuestionAttrs } from "../api/types";
+import { GripVertical, Plus } from "lucide-react";
+import { type DragEvent, type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import type { Block, Condition, QuestionAttrs } from "../api/types";
+import { canDecide, choicesOf } from "../form/conditions";
 import { Popover } from "../ui/Popover";
-import { deleteBlock, duplicateBlock, insertAfter, setQuestionAttrs, turnInto } from "./blocks";
-import { InsertList, nextActive } from "./InsertList";
-import { bestMatch, filterItems, MENU_ITEMS, type MenuItem } from "./kinds";
+import { BlockMenu } from "./BlockMenu";
+import { deleteBlock, duplicateBlock, insertFollowUp, moveBlock, setBlockAttrs, turnInto } from "./blocks";
+import { ConditionEditor } from "./ConditionEditor";
+import { SearchList } from "./InsertList";
+import { MENU_ITEMS } from "./kinds";
+import { choosePictureFor, insertItem } from "./pictures";
 
 const HANDLE_HEIGHT = 28;
+const CONDITION_LINE = 28;
 type Target = { pos: number; top: number };
 
 /** The `+` button and drag handle beside the hovered block, or the one holding the cursor. */
 export function BlockHandle({ editor, frame }: { editor: Editor; frame: RefObject<HTMLDivElement | null> }) {
   const [target, setTarget] = useState<Target | null>(null);
-  const [open, setOpen] = useState<"insert" | "menu" | null>(null);
+  const [open, setOpen] = useState<"insert" | "menu" | "condition" | null>(null);
   const plus = useRef<HTMLButtonElement>(null);
   const grip = useRef<HTMLButtonElement>(null);
   const chip = useRef<HTMLDivElement>(null);
@@ -27,9 +32,11 @@ export function BlockHandle({ editor, frame }: { editor: Editor; frame: RefObjec
       current.current = dom instanceof HTMLElement ? pos : null;
       if (pos === null || !(dom instanceof HTMLElement) || !frame.current) return setTarget(null);
       const firstLine = dom.querySelector(".question__title") ?? dom;
+      // A condition adds a line above a text.
+      const label = firstLine === dom && dom.classList.contains("is-conditional") ? CONDITION_LINE : 0;
       const rect = firstLine.getBoundingClientRect();
       const lineHeight = Math.min(parseFloat(getComputedStyle(firstLine).lineHeight) || rect.height, rect.height);
-      const top = rect.top - frame.current.getBoundingClientRect().top + (lineHeight - HANDLE_HEIGHT) / 2;
+      const top = rect.top - frame.current.getBoundingClientRect().top + label + (lineHeight - HANDLE_HEIGHT) / 2;
       setTarget((old) => (old?.pos === pos && old.top === top ? old : { pos, top }));
     },
     [editor, frame],
@@ -153,7 +160,7 @@ export function BlockHandle({ editor, frame }: { editor: Editor; frame: RefObjec
 
       {open === "insert" && plus.current && (
         <Popover className="menu" anchor={plus.current} onClose={close}>
-          <SearchList onSelect={(item) => act(() => insertAfter(editor, target.pos, item.choice))()} />
+          <SearchList onSelect={(item) => act(() => insertItem(editor, target.pos, item))()} />
         </Popover>
       )}
       {open === "menu" && grip.current && (
@@ -161,10 +168,40 @@ export function BlockHandle({ editor, frame }: { editor: Editor; frame: RefObjec
           <BlockMenu
             question={isQuestion ? attrs : null}
             currentItem={currentItem}
-            onRequired={act(() => setQuestionAttrs(editor, target.pos, { required: !attrs.required }))}
+            hasCondition={Boolean(node.attrs.show_if)}
+            canMoveUp={target.pos > 0}
+            canMoveDown={target.pos + node.nodeSize < editor.state.doc.content.size}
+            onRequired={act(() => setBlockAttrs(editor, target.pos, { required: !attrs.required }))}
             onTurnInto={(item) => act(() => turnInto(editor, target.pos, item.choice))()}
+            onFollowUp={() => {
+              const first = choicesOf(attrs)[0];
+              if (!first) return close();
+              // Points at the new question, so that its answer can be picked right away.
+              pointAt(insertFollowUp(editor, target.pos, first.value));
+              setOpen("condition");
+            }}
+            onCondition={() => setOpen("condition")}
+            onPicture={act(() => choosePictureFor(editor, target.pos))}
+            onRemovePicture={act(() => setBlockAttrs(editor, target.pos, { image_id: null, image_alt: "" }))}
+            onMove={(direction) => {
+              close();
+              pointAt(moveBlock(editor, target.pos, direction));
+            }}
             onDuplicate={act(() => duplicateBlock(editor, target.pos))}
             onDelete={act(() => deleteBlock(editor, target.pos))}
+          />
+        </Popover>
+      )}
+      {open === "condition" && grip.current && (
+        <Popover className="menu condition" anchor={grip.current} onClose={close}>
+          <ConditionEditor
+            key={target.pos}
+            condition={(node.attrs.show_if as Condition | null) ?? null}
+            sources={blocksAbove(editor, target.pos).filter(
+              (block) => block.type === "question" && canDecide(block.attrs.kind),
+            )}
+            onChange={(show_if) => setBlockAttrs(editor, target.pos, { show_if })}
+            onClose={close}
           />
         </Popover>
       )}
@@ -172,133 +209,10 @@ export function BlockHandle({ editor, frame }: { editor: Editor; frame: RefObjec
   );
 }
 
-function SearchList({ onSelect }: { onSelect: (item: MenuItem) => void }) {
-  const [query, setQuery] = useState("");
-  const [active, setActive] = useState(0);
-  const found = filterItems(query);
-
-  return (
-    <>
-      <input
-        autoFocus
-        className="field menu__search"
-        placeholder="Search blocks"
-        aria-label="Search blocks"
-        value={query}
-        onChange={(event) => {
-          setQuery(event.target.value);
-          setActive(bestMatch(filterItems(event.target.value), event.target.value));
-        }}
-        onKeyDown={(event) => {
-          const next = nextActive(event.key, active, found.length);
-          if (next !== null) setActive(next);
-          else if (event.key === "Enter" && found[active]) onSelect(found[active]);
-          else return;
-          event.preventDefault();
-        }}
-      />
-      {found.length ? (
-        <InsertList
-          label="Add a block"
-          items={found}
-          query={query}
-          active={active}
-          onActive={setActive}
-          onSelect={onSelect}
-        />
-      ) : (
-        <p className="menu__group">No blocks match “{query}”</p>
-      )}
-    </>
-  );
-}
-
-/** Moves the side menu up when the window is too short to show all of it. */
-function keepOnScreen(menu: HTMLDivElement | null) {
-  if (!menu) return;
-  const below = menu.getBoundingClientRect().bottom - (window.innerHeight - 8);
-  if (below > 0) menu.style.transform = `translateY(${-below}px)`;
-}
-
-type BlockMenuProps = {
-  question: QuestionAttrs | null;
-  currentItem: MenuItem | undefined;
-  onRequired: () => void;
-  onTurnInto: (item: MenuItem) => void;
-  onDuplicate: () => void;
-  onDelete: () => void;
+const blocksAbove = (editor: Editor, pos: number): Block[] => {
+  const blocks: Block[] = [];
+  editor.state.doc.forEach((node, at) => {
+    if (at < pos) blocks.push(node.toJSON() as Block);
+  });
+  return blocks;
 };
-
-function BlockMenu({ question, currentItem, onRequired, onTurnInto, onDuplicate, onDelete }: BlockMenuProps) {
-  const [choosing, setChoosing] = useState(false);
-
-  const onKeyDown = (event: KeyboardEvent) => {
-    const list = (event.target as HTMLElement).closest('[role="menu"]');
-    const items = [...(list?.querySelectorAll<HTMLElement>(":scope > button") ?? [])];
-    const next = nextActive(event.key, items.indexOf(event.target as HTMLElement), items.length);
-    if (next === null) return;
-    event.preventDefault();
-    items[next]?.focus();
-  };
-
-  return (
-    <div role="menu" aria-label="Block options" onKeyDown={onKeyDown}>
-      {question && (
-        <button
-          type="button"
-          role="menuitemcheckbox"
-          aria-checked={question.required}
-          className="menu__item"
-          onClick={onRequired}
-        >
-          <Asterisk className="icon" aria-hidden />
-          Required
-          <span className="switch switch--small menu__switch" aria-checked={question.required}>
-            <span className="switch__track" />
-          </span>
-        </button>
-      )}
-      {currentItem?.id !== "divider" && (
-        <button
-          type="button"
-          role="menuitem"
-          aria-haspopup="menu"
-          aria-expanded={choosing}
-          className="menu__item"
-          onClick={() => setChoosing(!choosing)}
-        >
-          <Repeat2 className="icon" aria-hidden />
-          Turn into
-          <ChevronRight className="icon" aria-hidden />
-        </button>
-      )}
-      {choosing && (
-        <div className="menu menu--sub" role="menu" aria-label="Turn into" ref={keepOnScreen}>
-          {MENU_ITEMS.filter((item) => item.id !== "divider").map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="menuitemradio"
-              aria-checked={item === currentItem}
-              className="menu__item"
-              onClick={() => onTurnInto(item)}
-            >
-              <item.icon className="icon" aria-hidden />
-              {item.label}
-              {item === currentItem && <Check className="icon" aria-hidden />}
-            </button>
-          ))}
-        </div>
-      )}
-      <button type="button" role="menuitem" className="menu__item" onClick={onDuplicate}>
-        <Copy className="icon" aria-hidden />
-        Duplicate
-      </button>
-      <div className="menu__line" />
-      <button type="button" role="menuitem" className="menu__item menu__item--danger" onClick={onDelete}>
-        <Trash2 className="icon" aria-hidden />
-        Delete
-      </button>
-    </div>
-  );
-}

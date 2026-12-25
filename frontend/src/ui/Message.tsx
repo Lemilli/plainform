@@ -1,6 +1,17 @@
+import { LoaderCircle } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
 
 type Props = { form?: string; title: string; announce?: boolean; children: ReactNode };
+
+/** Appears only if loading takes a moment, so that fast pages don't flicker. */
+export function Loading() {
+  return (
+    <p className="loading" role="status">
+      <LoaderCircle className="icon icon--spin" aria-hidden />
+      Loading…
+    </p>
+  );
+}
 
 /**
  * A page that only says something: thank you, closed, not found, failed to load. Set `announce`

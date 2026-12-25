@@ -53,6 +53,14 @@ export const TEMPLATES: Template[] = [
         title: "What went well?",
         options: ["Friendly staff", "Quality", "Speed", "Price", "Clear information"],
         optional: true,
+        only_if: { title: "How was your experience overall?", is: ["4", "5"] },
+      },
+      {
+        kind: "long_text",
+        title: "We're sorry it wasn't better. What went wrong?",
+        placeholder: "Tell us as much as you like",
+        optional: true,
+        only_if: { title: "How was your experience overall?", is: ["1", "2", "3"] },
       },
       {
         kind: "scale",

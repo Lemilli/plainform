@@ -12,6 +12,7 @@ const form: FormSummary = {
   title: "Glaze order",
   status: "draft",
   public_id: "p1",
+  new_response_count: 0,
   response_count: 0,
   updated_at: "2027-01-05T10:00:00Z",
 };

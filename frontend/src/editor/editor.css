@@ -244,3 +244,129 @@
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
+
+/* The visible way to add something, for people who don't know the "/" key. */
+.write-at-end {
+  height: var(--space-5);
+  margin-bottom: 0;
+}
+.add-block {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--field-height);
+  border: 1px dashed var(--color-border-field);
+  border-radius: var(--radius-m);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-weight: var(--weight-semibold);
+}
+.add-block:is(:hover, [aria-expanded="true"]) {
+  border-style: solid;
+  color: var(--color-text);
+}
+
+/* Conditions */
+.tiptap > .is-conditional {
+  position: relative;
+}
+.tiptap > .is-conditional::before {
+  content: attr(data-condition);
+  display: block;
+  float: none;
+  width: fit-content;
+  max-width: 100%;
+  height: auto;
+  margin-bottom: var(--space-2);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-s);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  line-height: 1.6;
+  letter-spacing: normal;
+  pointer-events: none;
+}
+.tiptap > .is-conditional.is-broken::before {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+.popover.menu.condition {
+  width: min(340px, calc(100vw - 16px));
+}
+.condition__box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+.condition__box .label,
+.condition__box .hint {
+  margin: 0;
+}
+.condition__source {
+  min-height: var(--control-height);
+  padding: 0 var(--space-3);
+}
+.condition__answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.condition__answers legend {
+  margin-bottom: var(--space-2);
+}
+.condition__answer {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: var(--border-field);
+  border-radius: var(--radius-m);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.condition__answer:has(:checked) {
+  border: var(--border-accent);
+  background: var(--color-accent-soft);
+  font-weight: var(--weight-semibold);
+}
+.condition__answer:has(:focus-visible) {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+.condition__answer input {
+  accent-color: var(--color-accent);
+}
+.condition__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.menu__pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.picture__description {
+  width: 100%;
+  min-height: var(--control-height-small);
+  margin-top: var(--space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+.picture__description::placeholder {
+  color: var(--color-placeholder);
+  opacity: 1;
+}

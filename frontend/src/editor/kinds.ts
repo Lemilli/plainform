@@ -5,6 +5,7 @@ import {
   Heading1,
   Heading2,
   Heading3,
+  Image,
   type LucideIcon,
   ListFilter,
   Mail,
@@ -23,11 +24,12 @@ export type BlockChoice =
   | { type: "question"; kind: QuestionKind }
   | { type: "paragraph" }
   | { type: "heading"; level: 1 | 2 | 3 }
-  | { type: "horizontalRule" };
+  | { type: "horizontalRule" }
+  | { type: "image" };
 
 export type MenuItem = {
   id: string;
-  group: "Questions" | "Text";
+  group: "Questions" | "Content";
   label: string;
   keywords: string;
   icon: LucideIcon;
@@ -45,7 +47,7 @@ const question = (kind: QuestionKind, label: string, icon: LucideIcon, keywords:
 
 const text = (id: string, label: string, icon: LucideIcon, keywords: string, choice: BlockChoice): MenuItem => ({
   id,
-  group: "Text",
+  group: "Content",
   label,
   keywords,
   icon,
@@ -67,6 +69,7 @@ export const MENU_ITEMS: MenuItem[] = [
   text("heading1", "Heading 1", Heading1, "h1 title section", { type: "heading", level: 1 }),
   text("heading2", "Heading 2", Heading2, "h2 subtitle section", { type: "heading", level: 2 }),
   text("heading3", "Heading 3", Heading3, "h3 small section", { type: "heading", level: 3 }),
+  text("image", "Picture", Image, "image photo png jpeg jpg", { type: "image" }),
   text("divider", "Divider", Minus, "line separator rule hr", { type: "horizontalRule" }),
 ];
 
@@ -81,7 +84,10 @@ export function filterItems(query: string): MenuItem[] {
 /** The item to highlight first: one whose name starts with the query, if there is one. */
 export function bestMatch(items: MenuItem[], query: string): number {
   const wanted = query.trim().toLowerCase();
-  return Math.max(0, items.findIndex((item) => item.label.toLowerCase().startsWith(wanted)));
+  return Math.max(
+    0,
+    items.findIndex((item) => item.label.toLowerCase().startsWith(wanted)),
+  );
 }
 
 export const hasOptions = (kind: QuestionKind) =>

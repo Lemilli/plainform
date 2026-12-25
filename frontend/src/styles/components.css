@@ -43,9 +43,9 @@ a:hover { color: inherit; }
 :root .btn--quiet-danger:disabled { border: var(--border-clear); background: transparent; }
 /* Busy: still the main action, just not clickable */
 :root .btn--primary[aria-busy="true"]:disabled { border: var(--border-accent); background: var(--color-accent); color: var(--color-on-accent); }
-/* The Submit button in the editor: same size and place, no action */
-:root .btn--inactive,
-:root .btn--inactive:hover { border: var(--border-clear); background: var(--color-accent-soft); color: var(--color-accent); cursor: default; }
+/* The Submit button in the editor looks like the published one, but does nothing */
+:root .btn--inactive { cursor: default; }
+:root .btn--inactive:hover { background: var(--color-accent); }
 
 .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: var(--control-height); height: var(--control-height); padding: 0; border: 0; border-radius: var(--radius-m); background: transparent; }
 :root .icon-btn { color: var(--color-text-muted); }

@@ -1,6 +1,6 @@
 import type { Editor, Range } from "@tiptap/core";
 import type { Node, Schema } from "@tiptap/pm/model";
-import { TextSelection, type Transaction } from "@tiptap/pm/state";
+import { NodeSelection, TextSelection, type Transaction } from "@tiptap/pm/state";
 import type { ChoiceOption, QuestionAttrs, QuestionKind } from "../api/types";
 import { type BlockChoice, hasOptions, hasPlaceholder } from "./kinds";
 
@@ -111,10 +111,12 @@ export function turnInto(editor: Editor, pos: number, choice: BlockChoice) {
     } satisfies QuestionAttrs);
   } else if (node.type.name !== "question" && choice.type !== "question" && choice.type !== "horizontalRule") {
     // Between text and heading, keep bold, links and so on.
-    const attrs = choice.type === "heading" ? { level: choice.level } : null;
+    const { show_if } = node.attrs;
+    const attrs = choice.type === "heading" ? { level: choice.level, show_if } : { show_if };
     tr.setNodeMarkup(pos, schema.nodes[choice.type]!, attrs);
   } else {
     tr.replaceWith(pos, pos + node.nodeSize, createBlock(schema, choice, node.textContent));
+    if (node.attrs.show_if) tr.setNodeAttribute(pos, "show_if", node.attrs.show_if);
   }
   placeCursor(tr, pos);
   apply(editor, tr);
@@ -146,10 +148,40 @@ export function deleteBlock(editor: Editor, pos: number) {
   apply(editor, tr);
 }
 
-export function setQuestionAttrs(editor: Editor, pos: number, attrs: Partial<QuestionAttrs>) {
+/** Adds a question that is shown only for one answer to the question at `pos`. Returns its place. */
+export function insertFollowUp(editor: Editor, pos: number, value: string): number {
+  const { tr, schema, doc } = editor.state;
+  const source = doc.nodeAt(pos)!;
+  const id = source.attrs.id as string;
+  let after = pos + source.nodeSize;
+  // Below the follow-ups that are already there, so that they stay in the order they were added.
+  for (let next = doc.nodeAt(after); next?.attrs.show_if?.question_id === id; next = doc.nodeAt(after)) {
+    after += next.nodeSize;
+  }
+  const attrs = { ...newQuestion("long_text"), required: false, show_if: { question_id: id, any_of: [value] } };
+  tr.insert(after, schema.nodes.question!.create(attrs));
+  placeCursor(tr, after);
+  apply(editor, tr);
+  return after;
+}
+
+/** Swaps a block with its neighbour. Returns its new place. */
+export function moveBlock(editor: Editor, pos: number, direction: -1 | 1): number {
   const { tr, doc } = editor.state;
   const node = doc.nodeAt(pos);
-  if (node?.type.name !== "question") return;
+  const other = direction < 0 ? doc.resolve(pos).nodeBefore : node && doc.nodeAt(pos + node.nodeSize);
+  if (!node || !other) return pos;
+  const to = direction < 0 ? pos - other.nodeSize : pos + other.nodeSize;
+  tr.delete(pos, pos + node.nodeSize).insert(to, node);
+  tr.setSelection(NodeSelection.create(tr.doc, to)).scrollIntoView();
+  apply(editor, tr);
+  return to;
+}
+
+export function setBlockAttrs(editor: Editor, pos: number, attrs: Record<string, unknown>) {
+  const { tr, doc } = editor.state;
+  const node = doc.nodeAt(pos);
+  if (!node) return;
   editor.view.dispatch(tr.setNodeMarkup(pos, null, { ...node.attrs, ...attrs }));
 }
 

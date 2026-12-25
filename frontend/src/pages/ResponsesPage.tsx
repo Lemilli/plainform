@@ -11,7 +11,7 @@ import { CopyLink } from "../ui/CopyLink";
 import { ConfirmDialog } from "../ui/Dialog";
 import { countResponses, formatDateTime } from "../ui/format";
 import { FormTopBar } from "../ui/FormTopBar";
-import { Message } from "../ui/Message";
+import { Loading, Message } from "../ui/Message";
 import { ShareDialog } from "../ui/ShareDialog";
 
 export function ResponsesPage() {
@@ -35,6 +35,16 @@ export function ResponsesPage() {
     staleTime: 0,
   });
 
+  // Opening the page counts as having seen what is there.
+  const unseen = form.data?.new_response_count ?? 0;
+  useEffect(() => {
+    if (!unseen) return;
+    api.markSeen(id).then(
+      () => queryClient.invalidateQueries({ queryKey: ["forms"] }),
+      () => {}, // stays marked as new, which does no harm
+    );
+  }, [id, unseen, queryClient]);
+
   const error = form.error ?? responses.error;
   if (error) {
     const missing = error instanceof ApiError && error.status === 404;
@@ -47,7 +57,7 @@ export function ResponsesPage() {
       </Message>
     );
   }
-  if (!form.data || !responses.data) return null;
+  if (!form.data || !responses.data) return <Loading />;
 
   const { columns, items, total, page_size } = responses.data;
   const lastPage = Math.max(1, Math.ceil(total / page_size));
@@ -230,7 +240,9 @@ function ResponsePanel({ formId, columns, response, onClose, onDeleted }: PanelP
                 {title}
                 {removed && <span className="tag">Removed</span>}
               </dt>
-              <dd className="answer"><Answer value={response.answers[question_id]} kind={kind} /></dd>
+              <dd className="answer">
+                <Answer value={response.answers[question_id]} kind={kind} />
+              </dd>
             </div>
           ))}
         </dl>

@@ -2,9 +2,11 @@ import { NodeViewContent, type NodeViewProps, NodeViewWrapper } from "@tiptap/re
 import { Calendar, Plus, Star, X } from "lucide-react";
 import { type ClipboardEvent, createContext, type KeyboardEvent, useContext, useEffect, useRef } from "react";
 import type { ChoiceOption, QuestionAttrs, QuestionKind } from "../api/types";
+import { Picture } from "../images/Picture";
 import { ErrorText } from "../ui/ErrorText";
 import { BlockInput } from "./BlockInput";
 import { continueBelow, focusBlock, newOption } from "./blocks";
+import { PictureDescription } from "./imageBlock";
 import { hasOptions, hasPlaceholder, MENU_ITEMS } from "./kinds";
 
 /** Publish problems, keyed by question id. */
@@ -54,6 +56,15 @@ export function QuestionView({ node, editor, getPos, updateAttributes, selected 
       </div>
 
       <div contentEditable={false}>
+        {question.image_id && (
+          <div className="question__picture">
+            <Picture id={question.image_id} alt={question.image_alt} />
+            <PictureDescription
+              value={question.image_alt ?? ""}
+              onValue={(image_alt) => updateAttributes({ image_alt })}
+            />
+          </div>
+        )}
         {hasOptions(question.kind) && (
           <Options
             question={question}

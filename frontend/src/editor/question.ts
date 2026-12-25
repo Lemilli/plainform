@@ -1,6 +1,6 @@
 import { mergeAttributes, Node } from "@tiptap/core";
 import { ReactNodeViewRenderer } from "@tiptap/react";
-import type { QuestionAttrs, QuestionKind } from "../api/types";
+import type { Condition, QuestionAttrs, QuestionKind } from "../api/types";
 import { continueBelow } from "./blocks";
 import { hasOptions, MENU_ITEMS } from "./kinds";
 import { QuestionView } from "./QuestionView";
@@ -8,6 +8,14 @@ import { QuestionView } from "./QuestionView";
 const KINDS = new Set<string>(
   MENU_ITEMS.flatMap((item) => (item.choice.type === "question" ? [item.choice.kind] : [])),
 );
+
+const isId = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f-]{36}$/.test(value);
+
+function readCopiedCondition(raw: unknown): Condition | null {
+  const { question_id, any_of } = (raw ?? {}) as Partial<Condition>;
+  if (!isId(question_id) || !Array.isArray(any_of) || !any_of.length) return null;
+  return { question_id, any_of: any_of.map(String) };
+}
 
 /** Reads a question copied from another Plainform editor. Anything unexpected is dropped. */
 function parseCopied(element: HTMLElement): QuestionAttrs | false {
@@ -22,6 +30,9 @@ function parseCopied(element: HTMLElement): QuestionAttrs | false {
       placeholder: typeof raw.placeholder === "string" ? raw.placeholder : "",
       low_label: typeof raw.low_label === "string" ? raw.low_label : "",
       high_label: typeof raw.high_label === "string" ? raw.high_label : "",
+      image_id: isId(raw.image_id) ? raw.image_id : null,
+      image_alt: typeof raw.image_alt === "string" ? raw.image_alt : "",
+      show_if: readCopiedCondition(raw.show_if),
       options: options
         .filter((o: unknown): o is { id: string; label: string } => {
           const option = o as { id?: unknown; label?: unknown } | null;
@@ -53,6 +64,8 @@ export const Question = Node.create({
       options: { default: [], rendered: false },
       low_label: { default: "", rendered: false },
       high_label: { default: "", rendered: false },
+      image_id: { default: null, rendered: false },
+      image_alt: { default: "", rendered: false },
     };
   },
 

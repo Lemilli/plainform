@@ -11,8 +11,9 @@ import { FormEditor } from "../editor/FormEditor";
 import { questionsIn } from "../form/answers";
 import { FormFill } from "../form/FormFill";
 import { FormTopBar } from "../ui/FormTopBar";
-import { Message } from "../ui/Message";
+import { Loading, Message } from "../ui/Message";
 import { ShareDialog } from "../ui/ShareDialog";
+import { Tip } from "../ui/Tip";
 
 export function EditorPage() {
   const { id = "" } = useParams();
@@ -37,7 +38,7 @@ export function EditorPage() {
       </Message>
     );
   }
-  if (!form.data) return null;
+  if (!form.data) return <Loading />;
   return <Editor key={id} initial={form.data} onReload={() => window.location.reload()} />;
 }
 
@@ -53,7 +54,7 @@ function Editor({ initial, onReload }: { initial: FormDetail; onReload: () => vo
   const [status, setStatus] = useState<SaveStatus>("saved");
   const [refusal, setRefusal] = useState<ApiError | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [canPublish, setCanPublish] = useState(() => questionsIn(initial.draft_doc).length > 0);
+  const [canPublish, setCanPublish] = useState(() => questionsIn(initial.draft_doc.content).length > 0);
   const [sharing, setSharing] = useState<"published" | "opened" | null>(null);
   const [saver] = useState(
     () =>
@@ -145,13 +146,22 @@ function Editor({ initial, onReload }: { initial: FormDetail; onReload: () => vo
   };
 
   const showProblem = () => {
-    const first = questionsIn(draft.current.doc).find(({ id }) => errors[id]);
-    document.querySelector(`[data-question-id="${first?.id}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+    const first = questionsIn(draft.current.doc.content).find(({ id }) => errors[id]);
+    document
+      .querySelector(`[data-question-id="${first?.id}"]`)
+      ?.scrollIntoView({ block: "center", behavior: "smooth" });
   };
   const problems = Object.keys(errors).length;
 
   const isLive = form.status !== "draft";
   const upToDate = isLive && !form.has_unpublished_changes && status === "saved";
+  const whyNotPublish = !canPublish
+    ? "Add a question first."
+    : status === "conflict"
+      ? "Reload the form first."
+      : upToDate
+        ? "Everything is published. People see the latest version."
+        : null;
 
   return (
     <>
@@ -175,7 +185,7 @@ function Editor({ initial, onReload }: { initial: FormDetail; onReload: () => vo
               <FormFill
                 title={preview.title}
                 doc={preview.doc}
-                layout={design.layout}
+                design={design}
                 onSubmit={async () => {
                   setPreview({ ...preview, done: true });
                   window.scrollTo(0, 0);
@@ -188,7 +198,13 @@ function Editor({ initial, onReload }: { initial: FormDetail; onReload: () => vo
 
       {/* Stays mounted under the preview, which keeps the undo history. */}
       <div className="fill" hidden={preview !== null}>
-        <FormTopBar id={form.id} title={title} responses={form.response_count} tab="edit">
+        <FormTopBar
+          id={form.id}
+          title={title}
+          responses={form.response_count}
+          fresh={form.new_response_count}
+          tab="edit"
+        >
           <SaveState status={status} onRetry={() => void saver.flush().catch(() => {})} />
           <button
             type="button"
@@ -210,19 +226,36 @@ function Editor({ initial, onReload }: { initial: FormDetail; onReload: () => vo
             <Eye className="icon" aria-hidden />
             <span className="btn__label">Preview</span>
           </button>
-          <button type="button" className="btn" disabled={!isLive} onClick={() => setSharing("opened")}>
-            <Share className="icon" aria-hidden />
-            <span className="btn__label">Share</span>
-          </button>
-          <button
-            type="button"
-            className="btn btn--primary"
-            disabled={!canPublish || publish.isPending || upToDate || status === "conflict"}
-            aria-busy={publish.isPending}
-            onClick={() => publish.mutate()}
-          >
-            {upToDate ? "Published" : isLive ? "Publish changes" : "Publish"}
-          </button>
+          {/* Not `disabled`: the reason must also reach keyboards and touchscreens. */}
+          <Tip text={isLive ? null : "You can share this form once it's published."}>
+            {(tip) => (
+              <button
+                type="button"
+                className="btn"
+                aria-disabled={!isLive}
+                aria-describedby={tip}
+                onClick={() => isLive && setSharing("opened")}
+              >
+                <Share className="icon" aria-hidden />
+                <span className="btn__label">Share</span>
+              </button>
+            )}
+          </Tip>
+          <Tip text={whyNotPublish}>
+            {(tip) => (
+              <button
+                type="button"
+                className="btn btn--primary"
+                aria-disabled={whyNotPublish !== null}
+                aria-describedby={tip}
+                disabled={publish.isPending}
+                aria-busy={publish.isPending}
+                onClick={() => whyNotPublish === null && publish.mutate()}
+              >
+                {upToDate ? "Published" : isLive ? "Publish changes" : "Publish"}
+              </button>
+            )}
+          </Tip>
         </FormTopBar>
 
         {status === "conflict" && (
@@ -242,7 +275,9 @@ function Editor({ initial, onReload }: { initial: FormDetail; onReload: () => vo
             <CircleAlert className="icon" aria-hidden />
             <p className="notice__text">
               Your last changes aren't saved.{" "}
-              {refusal.code === "not_authenticated" ? "You were logged out. Log in, then come back and retry." : refusal.message}
+              {refusal.code === "not_authenticated"
+                ? "You were logged out. Log in, then come back and retry."
+                : refusal.message}
             </p>
             {refusal.code === "not_authenticated" && (
               // In a new tab, because leaving this page would lose the changes.

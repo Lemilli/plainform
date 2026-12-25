@@ -102,7 +102,9 @@ function Result({ question, onShowTable }: { question: SummaryQuestion; onShowTa
             ))}
           </ul>
           <button type="button" className="text-btn" onClick={onShowTable}>
-            {answered > question.answers.length ? `See all ${countAnswers(answered)} in the table` : "See them in the table"}
+            {answered > question.answers.length
+              ? `See all ${countAnswers(answered)} in the table`
+              : "See them in the table"}
           </button>
         </>
       );
@@ -110,7 +112,15 @@ function Result({ question, onShowTable }: { question: SummaryQuestion; onShowTa
 }
 
 /** Horizontal bars. A full track means everyone who answered. */
-function Bars({ rows, answered, inline }: { rows: { label: string; count: number }[]; answered: number; inline?: boolean }) {
+function Bars({
+  rows,
+  answered,
+  inline,
+}: {
+  rows: { label: string; count: number }[];
+  answered: number;
+  inline?: boolean;
+}) {
   return (
     <ul className={`bars ${inline ? "bars--inline" : ""}`} role="list">
       {rows.map(({ label, count }, index) => (

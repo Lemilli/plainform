@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { QuestionAttrs, QuestionKind } from "../api/types";
+import { readCondition } from "../form/conditions";
 import { buildForm, type Template } from "./build";
 import { TEMPLATES } from "./templates";
 
@@ -22,6 +23,10 @@ describe.each(TEMPLATES)("$name", (template) => {
     expect(draft_doc.content.map((block) => block.type)).toEqual(["paragraph", ...questions.map(() => "question")]);
     expect(questions.length).toBeGreaterThanOrEqual(5);
     expect(questions.length).toBeLessThanOrEqual(8);
+
+    for (const [index, { attrs }] of questions.entries()) {
+      if (attrs.show_if) expect(readCondition(attrs.show_if, questions.slice(0, index))).not.toBe("broken");
+    }
 
     const ids = idsIn(questions);
     expect(new Set(ids).size).toBe(ids.length);

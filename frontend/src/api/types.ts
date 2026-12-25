@@ -1,9 +1,7 @@
 // Mirrors docs/api-contract.md. Change the contract first.
 
 export type PlainText = { type: "text"; text: string };
-export type Mark =
-  | { type: "bold" | "italic" | "underline" }
-  | { type: "link"; attrs: { href: string } };
+export type Mark = { type: "bold" | "italic" | "underline" } | { type: "link"; attrs: { href: string } };
 export type Inline = (PlainText & { marks?: Mark[] }) | { type: "hardBreak" };
 
 export type QuestionKind =

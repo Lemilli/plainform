@@ -1,5 +1,5 @@
 # Render Blueprint: one free web service built from the Dockerfile, and a free database.
-# No secrets here. Render generates them and keeps them.
+# No secrets here. Render generates the secret key and keeps it.
 # A free Render database expires 30 days after it is created.
 databases:
   - name: plainform-db
@@ -30,5 +30,6 @@ services:
         value: "3"
       - key: DEMO_EMAIL
         value: demo@plainform.test
+      # Not a secret: anyone may open the demo account.
       - key: DEMO_PASSWORD
-        generateValue: true
+        value: plainform-demo-2026

@@ -1,7 +1,7 @@
 import { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it } from "vitest";
 import type { QuestionAttrs } from "../api/types";
-import { continueBelow, deleteBlock, duplicateBlock, insertAfter, insertFromSlash, turnInto } from "./blocks";
+import { continueBelow, deleteBlock, duplicateBlock, insertAfter, insertFollowUp, insertFromSlash, moveBlock, turnInto } from "./blocks";
 import { createExtensions } from "./extensions";
 import { bestMatch, filterItems } from "./kinds";
 import { normalizeLink } from "./TextToolbar";
@@ -112,7 +112,8 @@ describe("block operations", () => {
   it("never leaves an empty document", () => {
     open(question("q1", "Name"));
     deleteBlock(editor, 0);
-    expect(blocks()).toEqual([{ type: "paragraph" }]);
+    expect(blocks()).toMatchObject([{ type: "paragraph" }]);
+    expect(blocks()[0]!.content).toBeUndefined();
   });
 
   it("reuses an empty line below a question", () => {
@@ -147,12 +148,53 @@ describe("typing in a question title", () => {
   });
 });
 
+describe("follow-ups and moving", () => {
+  const options = [
+    { id: "yes", label: "Yes" },
+    { id: "no", label: "No" },
+  ];
+  const condition = (index: number) => blocks()[index]!.attrs!.show_if;
+
+  it("adds follow-ups below the question, in the order they were added", () => {
+    open(question("q1", "Like it?", { kind: "single_choice", options }), paragraph("End"));
+    insertFollowUp(editor, 0, "yes");
+    const second = insertFollowUp(editor, 0, "no");
+    expect(blocks().map((b) => b.type)).toEqual(["question", "question", "question", "paragraph"]);
+    expect([condition(1), condition(2)]).toEqual([
+      { question_id: "q1", any_of: ["yes"] },
+      { question_id: "q1", any_of: ["no"] },
+    ]);
+    expect(second).toBe(posOf(2));
+  });
+
+  it("moves a block and keeps its id and condition", () => {
+    open(paragraph("A"), question("q1", "B"), paragraph("C"));
+    expect(moveBlock(editor, posOf(1), -1)).toBe(0);
+    expect(blocks().map((b) => b.type)).toEqual(["question", "paragraph", "paragraph"]);
+    expect(moveBlock(editor, 0, 1)).toBe(posOf(1));
+    expect(ids()).toEqual(["q1"]);
+    expect(moveBlock(editor, posOf(2), 1)).toBe(posOf(2));
+  });
+
+  it("starts an ordinary line after a conditional one, and keeps a condition when the kind changes", () => {
+    open({ ...paragraph("10% off"), attrs: { show_if: { question_id: "q1", any_of: ["no"] } } });
+    editor.commands.setTextSelection(8);
+    editor.commands.splitBlock();
+    expect([condition(0), condition(1)]).toEqual([{ question_id: "q1", any_of: ["no"] }, null]);
+    turnInto(editor, 0, { type: "question", kind: "short_text" });
+    expect(condition(0)).toEqual({ question_id: "q1", any_of: ["no"] });
+  });
+});
+
 describe("copy and paste", () => {
   it("restores a question from its own HTML and ignores a broken one", () => {
     open(question("q1", "Size", { kind: "single_choice", options: [{ id: "a", label: "S <b>" }] }));
     const html = editor.getHTML();
     editor.commands.setContent(html);
-    expect(blocks()[0]).toMatchObject({ type: "question", attrs: { id: "q1", options: [{ id: "a", label: "S <b>" }] } });
+    expect(blocks()[0]).toMatchObject({
+      type: "question",
+      attrs: { id: "q1", options: [{ id: "a", label: "S <b>" }] },
+    });
     editor.commands.setContent('<div data-question="{nope">Text</div>');
     expect(blocks()[0]!.type).toBe("paragraph");
   });
@@ -175,7 +217,7 @@ describe("menu search", () => {
     return { labels: items.map((i) => i.label), best: items[bestMatch(items, query)]?.label };
   };
   it("finds blocks by name and keyword, and highlights the best match", () => {
-    expect(find("").labels).toHaveLength(15);
+    expect(find("").labels).toHaveLength(16);
     expect(find("he")).toEqual({ labels: ["Checkboxes", "Heading 1", "Heading 2", "Heading 3"], best: "Heading 1" });
     expect(find("text").best).toBe("Text");
     expect(find("multiple ch").labels).toEqual(["Multiple choice"]);

@@ -1,4 +1,4 @@
-import type { Answers, FormDoc, QuestionAttrs, QuestionKind } from "../api/types";
+import type { Answers, Block, QuestionAttrs, QuestionKind } from "../api/types";
 
 /** What the inputs hold: text as typed, or the ids of the selected options. */
 export type Values = Record<string, string | string[]>;
@@ -19,8 +19,8 @@ const REQUIRED: Record<QuestionKind, string> = {
   date: "Please enter a date.",
 };
 
-export const questionsIn = (doc: FormDoc): QuestionAttrs[] =>
-  doc.content.flatMap((block) => (block.type === "question" ? [block.attrs] : []));
+export const questionsIn = (blocks: Block[]): QuestionAttrs[] =>
+  blocks.flatMap((block) => (block.type === "question" ? [block.attrs] : []));
 
 /**
  * Many phones offer a comma as the only decimal sign, so "1,5" is read as 1.5. "1,500" could mean

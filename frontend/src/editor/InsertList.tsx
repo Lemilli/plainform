@@ -1,5 +1,5 @@
-import { useEffect, useRef } from "react";
-import type { MenuItem } from "./kinds";
+import { useEffect, useRef, useState } from "react";
+import { bestMatch, filterItems, type MenuItem } from "./kinds";
 
 type Props = {
   items: MenuItem[];
@@ -19,7 +19,7 @@ export function InsertList({ items, query, active, onActive, onSelect, label }: 
 
   return (
     <div role="listbox" aria-label={label} ref={list}>
-      {(["Questions", "Text"] as const).map((group) => {
+      {(["Questions", "Content"] as const).map((group) => {
         const inGroup = items.filter((item) => item.group === group);
         if (!inGroup.length) return null;
         return (
@@ -70,4 +70,47 @@ export function nextActive(key: string, active: number, count: number): number |
   if (key === "ArrowDown") return (active + 1) % count;
   if (key === "ArrowUp") return (active - 1 + count) % count;
   return null;
+}
+
+/** The block list with its own search field, for menus that open from a button. */
+export function SearchList({ onSelect }: { onSelect: (item: MenuItem) => void }) {
+  const [query, setQuery] = useState("");
+  const [active, setActive] = useState(0);
+  const found = filterItems(query);
+
+  return (
+    <>
+      <input
+        // On a touchscreen this would open the keyboard over the list.
+        autoFocus={window.matchMedia?.("(hover: hover)").matches}
+        className="field menu__search"
+        placeholder="Search blocks"
+        aria-label="Search blocks"
+        value={query}
+        onChange={(event) => {
+          setQuery(event.target.value);
+          setActive(bestMatch(filterItems(event.target.value), event.target.value));
+        }}
+        onKeyDown={(event) => {
+          const next = nextActive(event.key, active, found.length);
+          if (next !== null) setActive(next);
+          else if (event.key === "Enter" && found[active]) onSelect(found[active]);
+          else return;
+          event.preventDefault();
+        }}
+      />
+      {found.length ? (
+        <InsertList
+          label="Add a block"
+          items={found}
+          query={query}
+          active={active}
+          onActive={setActive}
+          onSelect={onSelect}
+        />
+      ) : (
+        <p className="menu__group">No blocks match “{query}”</p>
+      )}
+    </>
+  );
 }

@@ -4,7 +4,7 @@ import { useParams } from "react-router";
 import { ApiError, api } from "../api/client";
 import { designClass } from "../design/design";
 import { FormFill } from "../form/FormFill";
-import { Message } from "../ui/Message";
+import { Loading, Message } from "../ui/Message";
 
 export function PublicFormPage() {
   const { publicId = "" } = useParams();
@@ -38,7 +38,7 @@ export function PublicFormPage() {
       </Message>
     );
   }
-  if (!form) return null;
+  if (!form) return <Loading />;
   if (done) {
     return (
       <div className={`fill ${designClass(form.design)}`}>
@@ -63,7 +63,7 @@ export function PublicFormPage() {
       <FormFill
         title={form.title}
         doc={form.doc}
-        layout={form.design.layout}
+        design={form.design}
         onSubmit={async (answers, trap) => {
           try {
             await api.submitForm(publicId, { version_id: form.version_id, token, answers, website: trap });

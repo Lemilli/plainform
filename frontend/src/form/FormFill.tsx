@@ -2,6 +2,8 @@ import { ArrowLeft, CircleAlert, LoaderCircle } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError } from "../api/client";
 import type { Answers, Block, Design, FormDoc, Inline } from "../api/types";
+import { Cover, Logo } from "../images/Picture";
+import { shownBlocks } from "./conditions";
 import { questionsIn, readAnswers, type Values } from "./answers";
 import { QuestionField } from "./QuestionField";
 import { toSteps } from "./steps";
@@ -11,7 +13,7 @@ import "./form.css";
 type Props = {
   title: string;
   doc: FormDoc;
-  layout: Design["layout"];
+  design: Design;
   onSubmit: (answers: Answers, trap: string) => Promise<void>;
 };
 
@@ -20,7 +22,7 @@ const inputs = ":is(input, textarea, select)";
 const SETTLE_MS = 500;
 
 /** A form that can be filled in. Used by the public page and by the preview. */
-export function FormFill({ title, doc, layout, onSubmit }: Props) {
+export function FormFill({ title, doc, design, onSubmit }: Props) {
   const [values, setValues] = useState<Values>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [failure, setFailure] = useState("");
@@ -33,17 +35,24 @@ export function FormFill({ title, doc, layout, onSubmit }: Props) {
   const moveOn = useRef<ReturnType<typeof setTimeout>>(undefined);
   const movedAt = useRef(-SETTLE_MS);
 
-  const oneByOne = layout === "steps";
-  const questions = useMemo(() => questionsIn(doc), [doc]);
-  const steps = useMemo(() => toSteps(title, doc), [title, doc]);
+  const oneByOne = design.layout === "steps";
+  // Conditions look only at earlier answers, so what comes before the current place never changes.
+  const blocks = useMemo(() => shownBlocks(doc.content, values), [doc, values]);
+  const questions = useMemo(() => questionsIn(blocks), [blocks]);
+  const steps = useMemo(() => toSteps(title, blocks), [title, blocks]);
   const current = steps[Math.min(step, steps.length - 1)]!;
   const isLast = !oneByOne || step >= steps.length - 1;
+  // For the timer below: an answer can add or remove the steps after it.
+  const place = useRef({ step, last: steps.length - 1 });
+  useEffect(() => {
+    place.current = { step, last: steps.length - 1 };
+  });
 
   const goTo = (next: number) => {
     clearTimeout(moveOn.current);
     movedAt.current = performance.now();
-    setGoingBack(next < step);
-    setStep(Math.max(0, Math.min(next, steps.length - 1)));
+    setGoingBack(next < place.current.step);
+    setStep(Math.max(0, Math.min(next, place.current.last)));
   };
   useEffect(() => () => clearTimeout(moveOn.current), []);
 
@@ -114,7 +123,15 @@ export function FormFill({ title, doc, layout, onSubmit }: Props) {
           setErrors(({ [id]: _, ...rest }) => rest);
         }}
         // A short pause, so that people see what they picked.
-        onPicked={isLast ? undefined : () => (moveOn.current = setTimeout(() => goTo(step + 1), 400))}
+        onPicked={
+          oneByOne
+            ? () => {
+                moveOn.current = setTimeout(() => {
+                  if (place.current.step < place.current.last) goTo(place.current.step + 1);
+                }, 400);
+              }
+            : undefined
+        }
       />
     );
   };
@@ -127,56 +144,68 @@ export function FormFill({ title, doc, layout, onSubmit }: Props) {
   const isWelcome = oneByOne && !current.question && !isLast;
   const action = isWelcome ? "Start" : isLast ? (failure ? "Submit again" : "Submit") : "Next";
 
+  const showHead = !oneByOne || step === 0;
+
   return (
-    <form className={`page ${oneByOne ? "page--steps" : ""}`} onSubmit={submit} onKeyDown={onKeyDown} noValidate ref={form}>
-      {oneByOne && <Progress done={step} total={steps.length} />}
+    <>
+      {showHead && <Cover id={design.cover} />}
+      <form
+        className={`page ${oneByOne ? "page--steps" : ""}`}
+        onSubmit={submit}
+        onKeyDown={onKeyDown}
+        noValidate
+        ref={form}
+      >
+        {showHead && <Logo id={design.logo} onCover={Boolean(design.cover) && !oneByOne} />}
+        {oneByOne && <Progress done={step} total={steps.length} />}
 
-      {oneByOne ? (
-        <div className={`step ${goingBack ? "step--back" : ""}`} key={step} ref={stepBox} tabIndex={-1}>
-          {step === 0 && title && !current.question && <Title text={title} />}
-          {current.text.map((block, index) => (
-            <TextBlock key={index} block={block} />
-          ))}
-          {current.question && field(current.question)}
-        </div>
-      ) : (
-        <>
-          {title && <Title text={title} />}
-          {withoutTrailingSpace(doc.content).map((block, index) =>
-            block.type === "question" ? field(block) : <TextBlock key={index} block={block} />,
-          )}
-        </>
-      )}
-
-      <div className="visually-hidden" aria-hidden>
-        <input ref={trap} name="leave-this-empty" tabIndex={-1} autoComplete="off" />
-      </div>
-      {failure && (
-        <div className="block block--submit">
-          <div className="notice notice--error notice--stack" role="alert">
-            <CircleAlert className="icon" aria-hidden />
-            <p className="notice__text">{failure} Your answers are still here.</p>
+        {oneByOne ? (
+          <div className={`step ${goingBack ? "step--back" : ""}`} key={step} ref={stepBox} tabIndex={-1}>
+            {step === 0 && title && !current.question && <Title text={title} />}
+            {current.text.map((block, index) => (
+              <TextBlock key={index} block={block} />
+            ))}
+            {current.question && field(current.question)}
           </div>
-        </div>
-      )}
-      <div className={`block ${failure ? "block--send" : "block--submit"}`}>
-        <button type="submit" className="btn btn--large btn--primary" disabled={sending} aria-busy={sending}>
-          {sending && <LoaderCircle className="icon icon--spin" aria-hidden />}
-          {sending ? "Submitting" : action}
-        </button>
-        {oneByOne && step > 0 && (
-          <button type="button" className="btn btn--large btn--quiet" onClick={() => goTo(step - 1)}>
-            <ArrowLeft className="icon" aria-hidden />
-            Back
-          </button>
+        ) : (
+          <>
+            {title && <Title text={title} />}
+            {withoutTrailingSpace(blocks).map((block, index) =>
+              block.type === "question" ? field(block) : <TextBlock key={index} block={block} />,
+            )}
+          </>
         )}
-      </div>
-      <p className="page__made">
-        <a href="/" target="_blank" rel="noreferrer">
-          Made with <span className="wordmark wordmark--small">Plainform</span>
-        </a>
-      </p>
-    </form>
+
+        <div className="visually-hidden" aria-hidden>
+          <input ref={trap} name="leave-this-empty" tabIndex={-1} autoComplete="off" />
+        </div>
+        {failure && (
+          <div className="block block--submit">
+            <div className="notice notice--error notice--stack" role="alert">
+              <CircleAlert className="icon" aria-hidden />
+              <p className="notice__text">{failure} Your answers are still here.</p>
+            </div>
+          </div>
+        )}
+        <div className={`block ${failure ? "block--send" : "block--submit"}`}>
+          <button type="submit" className="btn btn--large btn--primary" disabled={sending} aria-busy={sending}>
+            {sending && <LoaderCircle className="icon icon--spin" aria-hidden />}
+            {sending ? "Submitting" : action}
+          </button>
+          {oneByOne && step > 0 && (
+            <button type="button" className="btn btn--large btn--quiet" onClick={() => goTo(step - 1)}>
+              <ArrowLeft className="icon" aria-hidden />
+              Back
+            </button>
+          )}
+        </div>
+        <p className="page__made">
+          <a href="/" target="_blank" rel="noreferrer">
+            Made with <span className="wordmark wordmark--small">Plainform</span>
+          </a>
+        </p>
+      </form>
+    </>
   );
 }
 
@@ -197,6 +226,7 @@ function Progress({ done, total }: { done: number; total: number }) {
 
 function withoutTrailingSpace(blocks: Block[]) {
   let end = blocks.length;
-  while (end > 0 && blocks[end - 1]!.type === "paragraph" && !(blocks[end - 1] as { content?: Inline[] }).content) end--;
+  while (end > 0 && blocks[end - 1]!.type === "paragraph" && !(blocks[end - 1] as { content?: Inline[] }).content)
+    end--;
   return blocks.slice(0, end);
 }

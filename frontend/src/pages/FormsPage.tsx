@@ -9,6 +9,7 @@ import { publicUrl } from "../ui/CopyLink";
 import { ConfirmDialog, Dialog } from "../ui/Dialog";
 import { ErrorText } from "../ui/ErrorText";
 import { countResponses, formatDate } from "../ui/format";
+import { Loading } from "../ui/Message";
 import { Popover } from "../ui/Popover";
 
 const STATUS = { draft: "Draft", published: "Published", closed: "Closed" };
@@ -63,6 +64,7 @@ export function FormsPage() {
           )}
         </div>
         {error && <ErrorText>{error.message}</ErrorText>}
+        {forms.isPending && <Loading />}
         {items?.length === 0 && (
           <>
             <div className="empty">
@@ -79,7 +81,7 @@ export function FormsPage() {
             <colgroup className="is-wide">
               <col />
               <col style={{ width: 130 }} />
-              <col style={{ width: 120 }} />
+              <col style={{ width: 150 }} />
               <col style={{ width: 180 }} />
               <col style={{ width: 64 }} />
             </colgroup>
@@ -154,6 +156,11 @@ function FormRow({ form, onDelete }: { form: FormSummary; onDelete: () => void }
     },
   });
   const status = <span className={`status status--${form.status}`}>{STATUS[form.status]}</span>;
+  const fresh = form.new_response_count > 0 && (
+    <Link className="new-count" to={`/forms/${form.id}/responses`}>
+      {form.new_response_count} new
+    </Link>
+  );
   const close = () => {
     setOpen(false);
     setCopied(false);
@@ -168,15 +175,19 @@ function FormRow({ form, onDelete }: { form: FormSummary; onDelete: () => void }
         <div className="form-meta">
           {status}
           <span>{countResponses(form.response_count)}</span>
+          {fresh}
           <span>{formatDate(form.updated_at)}</span>
         </div>
       </th>
       <td className="is-wide">{status}</td>
       <td className="is-wide is-number">
         {form.response_count ? (
-          <Link to={`/forms/${form.id}/responses`} aria-label={countResponses(form.response_count)}>
-            {form.response_count}
-          </Link>
+          <>
+            {fresh}{" "}
+            <Link to={`/forms/${form.id}/responses`} aria-label={countResponses(form.response_count)}>
+              {form.response_count}
+            </Link>
+          </>
         ) : (
           0
         )}

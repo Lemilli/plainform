@@ -3,6 +3,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Block, FormDoc, QuestionKind } from "../api/types";
+import { DEFAULT_DESIGN } from "../design/design";
 import { FormFill } from "./FormFill";
 
 beforeEach(() => {
@@ -13,17 +14,30 @@ afterEach(cleanup);
 
 const question = (id: string, kind: QuestionKind, title: string, required = true): Block => ({
   type: "question",
-  attrs: { id, kind, required, placeholder: "", options: [{ id: "a", label: "Yes" }, { id: "b", label: "No" }] },
+  attrs: {
+    id,
+    kind,
+    required,
+    placeholder: "",
+    options: [
+      { id: "a", label: "Yes" },
+      { id: "b", label: "No" },
+    ],
+  },
   content: [{ type: "text", text: title }],
 });
 const doc: FormDoc = {
   type: "doc",
-  content: [question("r", "rating", "Rate it"), question("s", "single_choice", "Again?"), question("t", "short_text", "Name?")],
+  content: [
+    question("r", "rating", "Rate it"),
+    question("s", "single_choice", "Again?"),
+    question("t", "short_text", "Name?"),
+  ],
 };
 const settle = () => new Promise((resolve) => setTimeout(resolve, 550));
 const start = () => {
   const onSubmit = vi.fn(async () => {});
-  render(<FormFill title="Visit" doc={doc} layout="steps" onSubmit={onSubmit} />);
+  render(<FormFill title="Visit" doc={doc} design={{ ...DEFAULT_DESIGN, layout: "steps" }} onSubmit={onSubmit} />);
   return { onSubmit, user: userEvent.setup() };
 };
 
@@ -61,7 +75,7 @@ const optional: FormDoc = {
 it("never sends the form through a click that was meant for the question before", async () => {
   const onSubmit = vi.fn(async () => {});
   const user = userEvent.setup();
-  render(<FormFill title="" doc={optional} layout="steps" onSubmit={onSubmit} />);
+  render(<FormFill title="" doc={optional} design={{ ...DEFAULT_DESIGN, layout: "steps" }} onSubmit={onSubmit} />);
   await user.dblClick(screen.getByText("Next"));
   expect(screen.getByText("Submit")).toBeTruthy();
   await user.click(screen.getByText("Submit"));
@@ -74,7 +88,7 @@ it("never sends the form through a click that was meant for the question before"
 it("keeps an optional answer that is tapped again after going back, and can clear it", async () => {
   const onSubmit = vi.fn(async () => {});
   const user = userEvent.setup();
-  render(<FormFill title="" doc={optional} layout="steps" onSubmit={onSubmit} />);
+  render(<FormFill title="" doc={optional} design={{ ...DEFAULT_DESIGN, layout: "steps" }} onSubmit={onSubmit} />);
   await user.click(screen.getByLabelText("3 stars"));
   await screen.findByText("Name?", {}, { timeout: 2000 });
   await user.click(screen.getByText("Back"));
@@ -86,4 +100,23 @@ it("keeps an optional answer that is tapped again after going back, and can clea
   expect(screen.getByLabelText<HTMLInputElement>("3 stars").checked).toBe(true);
   await user.click(screen.getByText("Clear answer"));
   expect(screen.getByLabelText<HTMLInputElement>("3 stars").checked).toBe(false);
+});
+
+it("asks a follow-up only for the matching answer, and never sends a hidden one", async () => {
+  const onSubmit = vi.fn(async () => {});
+  const user = userEvent.setup();
+  const follow = question("why", "short_text", "Why not?");
+  if (follow.type === "question") follow.attrs.show_if = { question_id: "s", any_of: ["b"] };
+  const form: FormDoc = { type: "doc", content: [question("s", "single_choice", "Did you like it?"), follow] };
+  render(<FormFill title="" doc={form} design={{ ...DEFAULT_DESIGN, layout: "steps" }} onSubmit={onSubmit} />);
+  expect(screen.getByText("Submit")).toBeTruthy(); // the only question so far
+  await user.click(screen.getByText("No"));
+  await user.type(await screen.findByLabelText(/Why not/, {}, { timeout: 2000 }), "Too slow");
+  await user.click(screen.getByText("Back"));
+  await settle();
+  await user.click(screen.getByText("Yes"));
+  await settle();
+  expect(screen.queryByText("Why not?")).toBeNull();
+  await user.click(screen.getByText("Submit"));
+  await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ s: "a" }, ""));
 });

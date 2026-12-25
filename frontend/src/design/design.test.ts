@@ -5,7 +5,8 @@ import { CHOICES, DEFAULT_DESIGN } from "./design";
 const css = readFileSync("src/design/design.css", "utf8");
 const tokens = readFileSync("src/styles/tokens.css", "utf8");
 
-const variables = (block: string) => Object.fromEntries([...block.matchAll(/--([\w-]+): (#[0-9a-f]{6})/g)].map((m) => [m[1], m[2]!]));
+const variables = (block: string) =>
+  Object.fromEntries([...block.matchAll(/--([\w-]+): (#[0-9a-f]{6})/g)].map((m) => [m[1], m[2]!]));
 const rule = (selector: string) => {
   const start = css.indexOf(`\n${selector} {`);
   return start < 0 ? {} : variables(css.slice(start, css.indexOf("}", start)));

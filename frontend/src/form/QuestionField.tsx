@@ -1,6 +1,7 @@
 import { Check, ChevronDown, Star } from "lucide-react";
 import { type ReactNode, useRef } from "react";
 import type { Block, QuestionAttrs } from "../api/types";
+import { Picture } from "../images/Picture";
 import { ErrorText } from "../ui/ErrorText";
 
 export type QuestionBlock = Extract<Block, { type: "question" }>;
@@ -29,6 +30,11 @@ export function QuestionField({ block, value, error, onChange, onPicked }: Props
       {required && <span className="question__required">Required</span>}
     </>
   );
+  const picture = question.image_id && (
+    <div className="question__picture">
+      <Picture id={question.image_id} alt={question.image_alt} />
+    </div>
+  );
   const message = error && <ErrorText id={errorId}>{error}</ErrorText>;
   const frame = (content: ReactNode) => (
     <div className="block block--question" data-question-id={id}>
@@ -45,6 +51,7 @@ export function QuestionField({ block, value, error, onChange, onPicked }: Props
         <div className="question__head" id={`${id}-title`}>
           {head}
         </div>
+        {picture}
         <div
           className={className}
           role={kind === "checkboxes" ? "group" : "radiogroup"}
@@ -150,6 +157,7 @@ export function QuestionField({ block, value, error, onChange, onPicked }: Props
       <label className="question__head" htmlFor={id}>
         {head}
       </label>
+      {picture}
       {kind === "long_text" ? (
         <textarea {...field} placeholder={placeholder} className="field field--long" rows={4} />
       ) : kind === "dropdown" ? (

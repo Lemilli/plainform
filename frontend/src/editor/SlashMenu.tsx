@@ -3,9 +3,9 @@ import { PluginKey } from "@tiptap/pm/state";
 import Suggestion, { exitSuggestion, type SuggestionProps } from "@tiptap/suggestion";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { Popover } from "../ui/Popover";
-import { insertFromSlash } from "./blocks";
 import { InsertList, nextActive } from "./InsertList";
 import { bestMatch, filterItems, type MenuItem } from "./kinds";
+import { insertItemFromSlash } from "./pictures";
 
 const key = new PluginKey("slashMenu");
 type Props = SuggestionProps<MenuItem, MenuItem>;
@@ -44,7 +44,7 @@ export const SlashCommands = Extension.create<{ store: SlashStore }>({
           return name === "paragraph" || name === "heading";
         },
         items: ({ query }) => filterItems(query),
-        command: ({ editor, range, props }) => insertFromSlash(editor, range, props.choice),
+        command: ({ editor, range, props }) => insertItemFromSlash(editor, range, props),
         render: () => ({
           onStart: (props) => store.set(props),
           onUpdate: (props) => store.set(props),

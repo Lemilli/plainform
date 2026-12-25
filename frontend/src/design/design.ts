@@ -2,7 +2,9 @@ import type { Design } from "../api/types";
 
 export const DEFAULT_DESIGN: Design = { accent: "green", background: "white", font: "plain", layout: "page" };
 
-type Choices = { [Key in keyof Design]: { value: Design[Key]; label: string; hint?: string }[] };
+type Choices = {
+  [Key in "accent" | "background" | "font" | "layout"]: { value: Design[Key]; label: string; hint?: string }[];
+};
 
 export const CHOICES: Choices = {
   accent: [

@@ -5,6 +5,8 @@ import { HorizontalRule } from "@tiptap/extension-horizontal-rule";
 import { Italic } from "@tiptap/extension-italic";
 import { Placeholder } from "@tiptap/extensions";
 import StarterKit from "@tiptap/starter-kit";
+import { ConditionLabels, Conditions } from "./conditionLabels";
+import { ImageBlock } from "./imageBlock";
 import { Question } from "./question";
 import { QuestionIds } from "./questionIds";
 import { SlashCommands, type SlashStore } from "./SlashMenu";
@@ -51,15 +53,38 @@ export function createExtensions(slash?: SlashStore): Extensions {
       strike: false,
       trailingNode: false,
     }),
-    Bold.extend({ addInputRules() { return notInQuestions(this.parent?.()); } }),
-    Italic.extend({ addInputRules() { return notInQuestions(this.parent?.()); } }),
-    Heading.extend({ addInputRules() { return notInQuestions(this.parent?.()); } }).configure({ levels: [1, 2, 3] }),
-    HorizontalRule.extend({ addInputRules() { return notInQuestions(this.parent?.()); } }),
+    Bold.extend({
+      addInputRules() {
+        return notInQuestions(this.parent?.());
+      },
+    }),
+    Italic.extend({
+      addInputRules() {
+        return notInQuestions(this.parent?.());
+      },
+    }),
+    Heading.extend({
+      addInputRules() {
+        return notInQuestions(this.parent?.());
+      },
+    }).configure({ levels: [1, 2, 3] }),
+    HorizontalRule.extend({
+      addInputRules() {
+        return notInQuestions(this.parent?.());
+      },
+    }),
     Placeholder.configure({
       placeholder: ({ node }) =>
-        node.type.name === "heading" ? "Heading" : node.type.name === "paragraph" ? "Type / to add a question, or start writing" : "",
+        node.type.name === "heading"
+          ? "Heading"
+          : node.type.name === "paragraph"
+            ? "Type / to add a question, or start writing"
+            : "",
     }),
     Question,
+    ImageBlock,
+    Conditions,
+    ConditionLabels,
     QuestionIds,
     ...(slash ? [SlashCommands.configure({ store: slash })] : []),
   ];
