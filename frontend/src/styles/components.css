@@ -16,11 +16,9 @@ a:hover { color: inherit; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .icon--spin { animation: none; } }
 
-/* Wordmark: the name with a typing caret after it */
-.wordmark { display: inline-flex; align-items: center; gap: var(--space-0); font-size: var(--text-lg); font-weight: var(--weight-bold); letter-spacing: var(--tracking-title); text-decoration: none; }
-.wordmark::after { content: ""; width: var(--caret-width); height: 1.1em; background: var(--color-accent); }
+/* Wordmark */
+.wordmark { font-size: var(--text-lg); font-weight: var(--weight-bold); letter-spacing: var(--tracking-title); text-decoration: none; }
 .wordmark--small { font-size: inherit; font-weight: var(--weight-semibold); letter-spacing: inherit; }
-.wordmark--small::after { background: currentColor; }
 
 /* Buttons */
 .btn {
