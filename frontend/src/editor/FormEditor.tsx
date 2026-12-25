@@ -1,7 +1,7 @@
 import type { Editor } from "@tiptap/core";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { Plus } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Design, FormDoc } from "../api/types";
 import { designClass } from "../design/design";
 import { Cover, Logo } from "../images/Picture";
@@ -50,9 +50,6 @@ export function FormEditor({
   const editor = useEditor({
     extensions,
     content: doc.content.length ? doc : EMPTY,
-    onCreate: ({ editor }) => {
-      live.current = editor;
-    },
     editorProps: {
       attributes: { "aria-label": "Form content", role: "textbox", "aria-multiline": "true" },
       // Pasting or dropping a picture file adds it at that place.
@@ -63,6 +60,10 @@ export function FormEditor({
       },
     },
     onUpdate: ({ editor }) => onDocChange(editor.getJSON() as FormDoc),
+  });
+
+  useEffect(() => {
+    live.current = editor;
   });
 
   const writeAtEnd = () => {
@@ -146,7 +147,8 @@ export function FormEditor({
 
 function addFile(editor: Editor | null, pos: number, data: DataTransfer | null): boolean {
   const [file] = picturesIn(data);
-  if (!file || !editor) return false;
+  // Spreadsheets put a picture of the cells next to their text. The text is what people want.
+  if (!file || !editor || data?.getData("text/plain").trim()) return false;
   const $pos = editor.state.doc.resolve(Math.min(pos, editor.state.doc.content.size));
   void insertPicture(editor, $pos.depth ? $pos.before(1) : $pos.pos, file);
   return true;

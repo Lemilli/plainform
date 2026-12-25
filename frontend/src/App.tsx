@@ -97,9 +97,7 @@ const pages: RouteObject[] = [
   },
 ];
 
-const router = createBrowserRouter([
-  { errorElement: <PageError />, HydrateFallback: Loading, children: pages },
-]);
+const router = createBrowserRouter([{ errorElement: <PageError />, HydrateFallback: Loading, children: pages }]);
 
 export function App() {
   return (

@@ -11,7 +11,8 @@ from forms.models import FormVersion, Image
 
 MAX_IMAGES = 100
 MAX_TOTAL_BYTES = 50 * 1024 * 1024
-UNUSED_IMAGE_LIFETIME = timedelta(days=1)
+# Long enough to finish an edit, or to undo one.
+UNUSED_IMAGE_LIFETIME = timedelta(hours=1)
 
 
 class ImageLimitReached(Exception):
@@ -30,10 +31,10 @@ def store_image(owner: User, content: bytes, content_type: str, size: tuple[int,
     with transaction.atomic():
         # Uploads of one owner wait for each other, so that together they cannot pass the limits.
         User.objects.select_for_update(no_key=True).get(id=owner.id)
-        delete_unused_images(owner)
-        used = owner.images.aggregate(count=Count("id"), size=Sum("size", default=0))
-        has_room = used["count"] < MAX_IMAGES and used["size"] + len(content) <= MAX_TOTAL_BYTES
-        if has_room:
+        # Only when it is needed: an unused picture can still come back with "undo".
+        if not has_room(owner, content):
+            delete_unused_images(owner)
+        if has_room(owner, content):
             return owner.images.create(
                 content=content,
                 content_type=content_type,
@@ -42,6 +43,11 @@ def store_image(owner: User, content: bytes, content_type: str, size: tuple[int,
                 size=len(content),
             )
     raise ImageLimitReached  # outside the transaction, which keeps the clean-up
+
+
+def has_room(owner: User, content: bytes) -> bool:
+    used = owner.images.aggregate(count=Count("id"), size=Sum("size", default=0))
+    return used["count"] < MAX_IMAGES and used["size"] + len(content) <= MAX_TOTAL_BYTES
 
 
 def delete_unused_images(owner: User) -> None:

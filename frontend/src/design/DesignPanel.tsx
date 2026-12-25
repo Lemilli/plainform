@@ -1,12 +1,16 @@
 import { ImagePlus, X } from "lucide-react";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect } from "react";
 import type { Design } from "../api/types";
 import { uploadWithMessage } from "../editor/pictures";
 import { api } from "../api/client";
 import { choosePicture } from "../images/upload";
 import { CHOICES } from "./design";
 
-type Props = { design: Design; onChange: (design: Design) => void; onClose: () => void };
+type Props = {
+  design: Design; /** Gets only what changed: an upload may end after other changes, or after the panel was closed. */
+  onChange: (change: Partial<Design>) => void;
+  onClose: () => void;
+};
 
 /** Changes show at once, because the editor page itself uses the design. */
 export function DesignPanel({ design, onChange, onClose }: Props) {
@@ -16,16 +20,11 @@ export function DesignPanel({ design, onChange, onClose }: Props) {
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [onClose]);
 
-  // An upload takes a moment. The design may have changed by the time it is done.
-  const latest = useRef({ design, onChange });
-  useEffect(() => {
-    latest.current = { design, onChange };
-  });
   const picture = (key: "cover" | "logo", label: string, hint: string, longestSide: number) => {
     const id = design[key];
     const choose = async () => {
       const uploaded = await uploadWithMessage(await choosePicture(), longestSide);
-      if (uploaded) latest.current.onChange({ ...latest.current.design, [key]: uploaded });
+      if (uploaded) onChange({ [key]: uploaded });
     };
     return (
       <div className="brand">
@@ -45,7 +44,7 @@ export function DesignPanel({ design, onChange, onClose }: Props) {
             type="button"
             className="icon-btn"
             aria-label={`Remove ${label}`}
-            onClick={() => onChange({ ...design, [key]: null })}
+            onClick={() => onChange({ [key]: null })}
           >
             <X className="icon" aria-hidden />
           </button>
@@ -69,7 +68,7 @@ export function DesignPanel({ design, onChange, onClose }: Props) {
               type="radio"
               name={`design-${key}`}
               checked={design[key] === value}
-              onChange={() => onChange({ ...design, [key]: value })}
+              onChange={() => onChange({ [key]: value })}
             />
             {sample(value)}
             {label}

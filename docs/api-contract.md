@@ -171,7 +171,7 @@ type FormDetail = FormSummary & {
 
 - **`POST /images`** (owner, CSRF): the body is the file itself, with `Content-Type: image/png` or `image/jpeg`. Returns `201 { id, width, height }`.
   - `415 unsupported_media_type` for other types, `413 too_large` above 2 MB, `422 invalid_image` if the content is not a real PNG or JPEG of the declared type or a side is longer than 4096 pixels, `409 image_limit` when the owner's pictures would exceed 100 files or 50 MB, `429 rate_limited`.
-  - Pictures that no draft or version of the owner uses, and that are older than a day, are deleted during uploads.
+  - When a new picture would not fit, pictures that no draft or version of the owner uses, and that are older than an hour, are deleted first.
 - **`GET /images/:id`** (public): the file. It never changes, so browsers may keep it for good.
 
 The browser shrinks pictures before uploading, which also removes hidden data such as the place where a photo was taken.

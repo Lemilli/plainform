@@ -9,7 +9,7 @@ type Props = {
   placement?: Placement;
   onClose: () => void;
   className?: string;
-  /** Moves focus to the first button on open, and back to the anchor on close. */
+  /** Moves focus to the first button on open. */
   takeFocus?: boolean;
   children: ReactNode;
 };
@@ -44,14 +44,16 @@ export function Popover({ anchor, placement = "bottom-start", onClose, className
   }, [anchor, placement]);
 
   useEffect(() => {
-    if (!takeFocus) return;
-    ref.current?.querySelector("button")?.focus({ preventScroll: true });
-    return () => {
-      // Unless an action has already moved the focus elsewhere.
+    if (takeFocus) ref.current?.querySelector("button")?.focus({ preventScroll: true });
+  }, [takeFocus]);
+  useEffect(
+    () => () => {
+      // Back to the button that opened this, unless an action has already moved the focus.
       const lost = !document.activeElement || document.activeElement === document.body;
       if (lost && anchor instanceof HTMLElement) anchor.focus({ preventScroll: true });
-    };
-  }, [anchor, takeFocus]);
+    },
+    [anchor],
+  );
 
   useEffect(() => {
     const onPointerDown = (event: PointerEvent) => {

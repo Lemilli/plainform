@@ -173,7 +173,9 @@ export function moveBlock(editor: Editor, pos: number, direction: -1 | 1): numbe
   if (!node || !other) return pos;
   const to = direction < 0 ? pos - other.nodeSize : pos + other.nodeSize;
   tr.delete(pos, pos + node.nodeSize).insert(to, node);
-  tr.setSelection(NodeSelection.create(tr.doc, to)).scrollIntoView();
+  // With a selected block, the next key would replace it. Only pictures and dividers have no text.
+  if (node.isTextblock) placeCursor(tr, to);
+  else tr.setSelection(NodeSelection.create(tr.doc, to)).scrollIntoView();
   apply(editor, tr);
   return to;
 }

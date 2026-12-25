@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, Download, Share, Trash2, X } from "lucide-re
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { ApiError, api } from "../api/client";
-import type { AnswerValue, QuestionKind, ResponsesPage as Page } from "../api/types";
+import type { AnswerValue, QuestionKind, ResponsesPage as Page, FormDetail } from "../api/types";
 import { Summary } from "../summary/Summary";
 import { type View, ViewSwitch } from "../summary/ViewSwitch";
 import { answerText } from "../ui/answerText";
@@ -40,7 +40,11 @@ export function ResponsesPage() {
   useEffect(() => {
     if (!unseen) return;
     api.markSeen(id).then(
-      () => queryClient.invalidateQueries({ queryKey: ["forms"] }),
+      () => {
+        // So that the next new response is noticed again, even if there is just one more.
+        queryClient.setQueryData<FormDetail>(["form-info", id], (old) => old && { ...old, new_response_count: 0 });
+        void queryClient.invalidateQueries({ queryKey: ["forms"] });
+      },
       () => {}, // stays marked as new, which does no harm
     );
   }, [id, unseen, queryClient]);

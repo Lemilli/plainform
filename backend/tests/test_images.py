@@ -135,15 +135,22 @@ def kept(*image_ids) -> list[bool]:
     return [image_id in left for image_id in image_ids]
 
 
-def test_unused_pictures_are_deleted_after_a_day(owner, stranger):
+def test_unused_pictures_stay_while_there_is_room(owner):
+    old = uploaded(owner)
+    make_old(old)
+    uploaded(owner)
+    assert kept(old) == [True]  # "undo" may bring it back
+
+
+def test_unused_pictures_make_room_after_an_hour(owner, stranger, monkeypatch):
     old, fresh, foreign = uploaded(owner), uploaded(owner), uploaded(stranger)
-    make_old(old, foreign)
-    make_old(fresh, hours=23)
+    make_old(old, foreign, hours=2)
+    monkeypatch.setattr(images, "MAX_IMAGES", 2)
     new = uploaded(owner)
     assert kept(old, fresh, foreign, new) == [False, True, True, True]
 
 
-def test_pictures_in_use_are_never_deleted(owner):
+def test_pictures_in_use_are_never_deleted(owner, monkeypatch):
     ids = [uploaded(owner) for _ in range(9)]
     unused, *used = ids
     block, asked, cover, logo, old_block, old_asked, old_cover, old_logo = used
@@ -160,6 +167,7 @@ def test_pictures_in_use_are_never_deleted(owner):
         design={**DEFAULT_DESIGN, "cover": cover, "logo": logo},
     )
     make_old(*ids)
+    monkeypatch.setattr(images, "MAX_IMAGES", len(ids))
     uploaded(owner)
     assert kept(unused, *used) == [False] + [True] * 8
 
@@ -168,10 +176,11 @@ def test_pictures_in_use_are_never_deleted(owner):
     assert kept(*used) == [False] * 8
 
 
-def test_someone_elses_form_does_not_keep_a_picture(owner, stranger):
+def test_someone_elses_form_does_not_keep_a_picture(owner, stranger, monkeypatch):
     image_id = uploaded(owner)
     FormHelper(stranger).save(image_block(image_id))
     make_old(image_id)
+    monkeypatch.setattr(images, "MAX_IMAGES", 1)
     uploaded(owner)
     assert kept(image_id) == [False]
 
@@ -189,10 +198,11 @@ def test_the_clean_up_makes_room_and_survives_a_refused_upload(owner, monkeypatc
     assert kept(second, third) == [False, True]
 
 
-def test_uploading_never_loads_other_pictures_or_documents(owner):
+def test_uploading_never_loads_other_pictures_or_documents(owner, monkeypatch):
     image_id = uploaded(owner)
     FormHelper(owner).publish(image_block(image_id), question())
     make_old(image_id, uploaded(owner))
+    monkeypatch.setattr(images, "MAX_IMAGES", 2)
     with CaptureQueriesContext(connection) as queries:
         uploaded(owner)
     selects = [query["sql"] for query in queries if query["sql"].startswith("SELECT")]

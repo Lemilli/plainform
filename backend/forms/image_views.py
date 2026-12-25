@@ -55,7 +55,7 @@ class ImageUploadView(APIView):
         except InvalidImage as error:
             raise ApiError(422, "invalid_image", str(error)) from error
         except ImageLimitReached as error:
-            message = "You have no room for more pictures. Remove some from your forms first."
+            message = "Your account is full of pictures. Delete a form you no longer need."
             raise ApiError(409, "image_limit", message) from error
         body = {"id": image.id, "width": image.width, "height": image.height}
         return Response(body, status=201)

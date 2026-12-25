@@ -216,7 +216,13 @@ const Title = ({ text }: { text: string }) => (
 );
 
 function Progress({ done, total }: { done: number; total: number }) {
-  const percent = total > 0 ? Math.round((done / total) * 100) : 0;
+  // An answer can add questions. The bar then waits instead of jumping back.
+  const shown = useRef({ done: 0, percent: 0 });
+  const exact = total > 0 ? Math.round((done / total) * 100) : 0;
+  const percent = done >= shown.current.done ? Math.max(exact, shown.current.percent) : exact;
+  useEffect(() => {
+    shown.current = { done, percent };
+  });
   return (
     <div className="progress" role="progressbar" aria-label="Progress" aria-valuenow={percent}>
       <div className="progress__bar" style={{ transform: `scaleX(${percent / 100})` }} />

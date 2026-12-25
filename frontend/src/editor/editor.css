@@ -294,6 +294,10 @@
   background: var(--color-danger-soft);
   color: var(--color-danger);
 }
+/* The frame around a problem also holds the condition above it. */
+.is-conditional .block.has-problem::before {
+  top: calc(-1 * var(--space-4) - 30px);
+}
 .popover.menu.condition {
   width: min(340px, calc(100vw - 16px));
 }

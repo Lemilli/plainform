@@ -12,11 +12,32 @@ export const Conditions = Extension.create({
       {
         types: ["paragraph", "heading", "question", "image"],
         // Pressing Enter in a conditional text starts an ordinary one.
-        attributes: { show_if: { default: null, rendered: false, keepOnSplit: false } },
+        attributes: {
+          show_if: {
+            default: null,
+            keepOnSplit: false,
+            // Travels along when a block is copied.
+            renderHTML: ({ show_if }) => (show_if ? { "data-show-if": JSON.stringify(show_if) } : {}),
+            parseHTML: (element) => readCopiedCondition(element.getAttribute("data-show-if")),
+          },
+        },
       },
     ];
   },
 });
+
+export const isId = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f-]{36}$/.test(value);
+
+/** Reads a condition from copied HTML. Anything unexpected is dropped. */
+export function readCopiedCondition(json: string | null): Condition | null {
+  try {
+    const { question_id, any_of } = JSON.parse(json ?? "") as Partial<Condition>;
+    if (!isId(question_id) || !Array.isArray(any_of) || !any_of.length) return null;
+    return { question_id, any_of: any_of.map(String) };
+  } catch {
+    return null;
+  }
+}
 
 export function describeCondition(condition: Condition, above: Block[]): string {
   const state = readCondition(condition, above);

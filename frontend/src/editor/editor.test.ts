@@ -1,8 +1,19 @@
 import { Editor } from "@tiptap/core";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { QuestionAttrs } from "../api/types";
-import { continueBelow, deleteBlock, duplicateBlock, insertAfter, insertFollowUp, insertFromSlash, moveBlock, turnInto } from "./blocks";
+import {
+  continueBelow,
+  deleteBlock,
+  duplicateBlock,
+  insertAfter,
+  insertFollowUp,
+  insertFromSlash,
+  moveBlock,
+  turnInto,
+} from "./blocks";
 import { createExtensions } from "./extensions";
+import * as uploads from "../images/upload";
+import { choosePictureFor } from "./pictures";
 import { bestMatch, filterItems } from "./kinds";
 import { normalizeLink } from "./TextToolbar";
 
@@ -183,6 +194,90 @@ describe("follow-ups and moving", () => {
     expect([condition(0), condition(1)]).toEqual([{ question_id: "q1", any_of: ["no"] }, null]);
     turnInto(editor, 0, { type: "question", kind: "short_text" });
     expect(condition(0)).toEqual({ question_id: "q1", any_of: ["no"] });
+  });
+});
+
+describe("copying conditions", () => {
+  const A = "11111111-1111-4111-8111-111111111111";
+  const B = "22222222-2222-4222-8222-222222222222";
+  const options = [
+    { id: "yes", label: "Yes" },
+    { id: "no", label: "No" },
+  ];
+  const show_if = { question_id: A, any_of: ["no"] };
+  const discount = { ...paragraph("10% off"), attrs: { show_if } };
+
+  it("keeps the condition of a text that is cut and pasted", () => {
+    open(question(A, "Like it?", { kind: "single_choice", options }), discount);
+    const html = editor.getHTML();
+    editor.commands.setContent(html);
+    expect(blocks()[1]!.attrs!.show_if).toEqual(show_if);
+  });
+
+  it("connects copied follow-ups to the copied question", () => {
+    const pair = [
+      question(A, "Like it?", { kind: "single_choice", options }),
+      question(B, "Why not?", { show_if }),
+      discount,
+    ];
+    open(...pair, paragraph("End"));
+    editor.commands.insertContentAt(editor.state.doc.content.size, pair);
+    const copied = blocks()[4]!.attrs!.id;
+    expect(copied).not.toBe(A);
+    expect(blocks().map((b) => b.attrs?.show_if?.question_id ?? null)).toEqual([
+      null,
+      A,
+      A,
+      null,
+      null,
+      copied,
+      copied,
+    ]);
+  });
+});
+
+describe("typing after a move", () => {
+  it("adds to the question instead of replacing it", () => {
+    open(question("q1", "One"), question("q2", "Two"));
+    moveBlock(editor, posOf(1), -1);
+    editor.view.dispatch(editor.state.tr.insertText("!"));
+    expect(blocks()).toMatchObject([{ attrs: { id: "q2" }, content: [{ text: "Two!" }] }, { attrs: { id: "q1" } }]);
+  });
+});
+
+describe("pictures that arrive late", () => {
+  const upload = () => {
+    let finish!: (id: string | null) => void;
+    vi.spyOn(uploads, "choosePicture").mockResolvedValue(new File([], "a.png", { type: "image/png" }));
+    vi.spyOn(uploads, "uploadPicture").mockReturnValue(new Promise((resolve) => (finish = resolve as typeof finish)));
+    return (id: string) => finish(id);
+  };
+  const pictures = () => blocks().map((b) => b.attrs?.image_id ?? null);
+  afterEach(() => void vi.restoreAllMocks());
+
+  it("go to their own question, even if it was moved meanwhile", async () => {
+    open(question("q1", "One"), question("q2", "Two"), question("q3", "Three", { image_id: "old" }));
+    const finish = upload();
+    const done = choosePictureFor(editor, posOf(1));
+    await Promise.resolve();
+    moveBlock(editor, posOf(1), 1);
+    await Promise.resolve();
+    finish("new");
+    await done;
+    expect(ids()).toEqual(["q1", "q3", "q2"]);
+    expect(pictures()).toEqual([null, "old", "new"]);
+  });
+
+  it("are dropped if their question was deleted", async () => {
+    open(question("q1", "One"), question("q2", "Two"));
+    const finish = upload();
+    const done = choosePictureFor(editor, 0);
+    await Promise.resolve();
+    deleteBlock(editor, 0);
+    await Promise.resolve();
+    finish("new");
+    await done;
+    expect(pictures()).toEqual([null]);
   });
 });
 

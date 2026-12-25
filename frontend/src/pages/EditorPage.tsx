@@ -8,6 +8,7 @@ import { DesignPanel } from "../design/DesignPanel";
 import { designClass } from "../design/design";
 import { Autosaver, type SaveStatus } from "../editor/autosave";
 import { FormEditor } from "../editor/FormEditor";
+import { isUploading } from "../editor/pictures";
 import { questionsIn } from "../form/answers";
 import { FormFill } from "../form/FormFill";
 import { FormTopBar } from "../ui/FormTopBar";
@@ -109,9 +110,10 @@ function Editor({ initial, onReload }: { initial: FormDetail; onReload: () => vo
   }, [status]);
 
   // Leaving the page saves first. If that fails, the person decides.
-  const blocker = useBlocker(() => saver.dirty);
+  const blocker = useBlocker(() => saver.dirty || isUploading());
   useEffect(() => {
     if (blocker.state !== "blocked") return;
+    if (isUploading() && !window.confirm("A picture is still being added. Leave without it?")) return blocker.reset();
     saver.flush().then(
       () => {
         void queryClient.invalidateQueries({ queryKey: ["forms"] });
@@ -123,7 +125,7 @@ function Editor({ initial, onReload }: { initial: FormDetail; onReload: () => vo
 
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
-      if (!saver.dirty) return;
+      if (!saver.dirty && !isUploading()) return;
       void saver.flush().catch(() => {});
       event.preventDefault();
     };
@@ -131,11 +133,21 @@ function Editor({ initial, onReload }: { initial: FormDetail; onReload: () => vo
     return () => window.removeEventListener("beforeunload", warn);
   }, [saver]);
 
+  const problems = Object.keys(errors).length;
+  const latestDesign = useRef(initial.design);
+  const changeDesign = (change: Partial<Design>) => {
+    latestDesign.current = { ...latestDesign.current, ...change };
+    setDesign(latestDesign.current);
+    saver.change({ design: latestDesign.current });
+  };
+
   const onDocChange = (doc: FormDoc) => {
     const before = new Map(questions(draft.current.doc));
     draft.current.doc = doc;
     saver.change({ draft_doc: doc });
     const now = questions(doc);
+    // A problem with a text or picture has no question to follow, so any edit clears it.
+    if (publish.error instanceof ApiError && publish.error.code === "invalid_form" && !problems) publish.reset();
     setCanPublish(now.length > 0);
     // A problem goes away once its question is edited or removed. Publishing checks again.
     setErrors((old) => {
@@ -147,11 +159,9 @@ function Editor({ initial, onReload }: { initial: FormDetail; onReload: () => vo
 
   const showProblem = () => {
     const first = questionsIn(draft.current.doc.content).find(({ id }) => errors[id]);
-    document
-      .querySelector(`[data-question-id="${first?.id}"]`)
-      ?.scrollIntoView({ block: "center", behavior: "smooth" });
+    if (!first) return document.querySelector(".is-broken")?.scrollIntoView({ block: "center", behavior: "smooth" });
+    document.querySelector(`[data-question-id="${first.id}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
   };
-  const problems = Object.keys(errors).length;
 
   const isLive = form.status !== "draft";
   const upToDate = isLive && !form.has_unpublished_changes && status === "saved";
@@ -295,7 +305,7 @@ function Editor({ initial, onReload }: { initial: FormDetail; onReload: () => vo
                 ? `We couldn't publish your form. Fix ${problems} ${problems === 1 ? "problem" : "problems"}, then publish again.`
                 : publish.error.message}
             </p>
-            {problems > 0 && (
+            {publish.error instanceof ApiError && publish.error.code === "invalid_form" && canPublish && (
               <button type="button" className="btn" onClick={showProblem}>
                 Show problem
               </button>
@@ -318,14 +328,7 @@ function Editor({ initial, onReload }: { initial: FormDetail; onReload: () => vo
       </div>
 
       {designing && !preview && (
-        <DesignPanel
-          design={design}
-          onChange={(next: Design) => {
-            setDesign(next);
-            saver.change({ design: next });
-          }}
-          onClose={() => setDesigning(false)}
-        />
+        <DesignPanel design={design} onChange={changeDesign} onClose={() => setDesigning(false)} />
       )}
       {sharing && (
         <ShareDialog

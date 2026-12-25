@@ -21,6 +21,19 @@ export function ConditionEditor({ condition, sources, onChange, onClose }: Props
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => box.current?.querySelector<HTMLElement>("select, button")?.focus(), []);
 
+  const remove = condition && (
+    <button
+      type="button"
+      className="btn btn--quiet-danger"
+      onClick={() => {
+        onChange(null);
+        onClose();
+      }}
+    >
+      {source ? "Remove" : "Remove the old condition"}
+    </button>
+  );
+
   if (!source) {
     return (
       <div className="condition__box" ref={box}>
@@ -31,9 +44,12 @@ export function ConditionEditor({ condition, sources, onChange, onClose }: Props
           Conditions use an earlier answer. Add a multiple choice, checkboxes, dropdown, rating or scale question above
           this one first.
         </p>
-        <button type="button" className="btn" onClick={onClose}>
-          OK
-        </button>
+        <div className="condition__actions">
+          {remove}
+          <button type="button" className="btn" onClick={onClose}>
+            OK
+          </button>
+        </div>
       </div>
     );
   }
@@ -80,20 +96,15 @@ export function ConditionEditor({ condition, sources, onChange, onClose }: Props
           </label>
         ))}
       </fieldset>
-      {!valid.length && <p className="hint">Pick at least one answer. Until then, everyone sees this.</p>}
+      {!valid.length && (
+        <p className="hint">
+          {condition
+            ? "The old condition no longer works. Pick an answer or remove it."
+            : "Pick at least one answer. Until then, everyone sees this."}
+        </p>
+      )}
       <div className="condition__actions">
-        {condition && (
-          <button
-            type="button"
-            className="btn btn--quiet-danger"
-            onClick={() => {
-              onChange(null);
-              onClose();
-            }}
-          >
-            Remove
-          </button>
-        )}
+        {remove}
         <button type="button" className="btn btn--primary" onClick={onClose}>
           Done
         </button>
