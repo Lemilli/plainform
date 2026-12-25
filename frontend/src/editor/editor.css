@@ -321,7 +321,7 @@
   border: 0;
 }
 .condition__answers legend {
-  margin-bottom: var(--space-2);
+  margin-bottom: var(--space-3);
 }
 .condition__answer {
   display: inline-flex;
@@ -355,6 +355,11 @@
 .menu__pair {
   display: grid;
   grid-template-columns: 1fr 1fr;
+}
+.menu__pair .menu__item {
+  gap: var(--space-2);
+  padding-right: 0;
+  white-space: nowrap;
 }
 .picture__description {
   width: 100%;

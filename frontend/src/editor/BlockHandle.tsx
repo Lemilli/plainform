@@ -6,7 +6,7 @@ import type { Block, Condition, QuestionAttrs } from "../api/types";
 import { canDecide, choicesOf } from "../form/conditions";
 import { Popover } from "../ui/Popover";
 import { BlockMenu } from "./BlockMenu";
-import { deleteBlock, duplicateBlock, insertFollowUp, moveBlock, setBlockAttrs, turnInto } from "./blocks";
+import { deleteBlock, duplicateBlock, focusBlock, insertFollowUp, moveBlock, setBlockAttrs, turnInto } from "./blocks";
 import { ConditionEditor } from "./ConditionEditor";
 import { SearchList } from "./InsertList";
 import { MENU_ITEMS } from "./kinds";
@@ -201,7 +201,11 @@ export function BlockHandle({ editor, frame }: { editor: Editor; frame: RefObjec
               (block) => block.type === "question" && canDecide(block.attrs.kind),
             )}
             onChange={(show_if) => setBlockAttrs(editor, target.pos, { show_if })}
-            onClose={close}
+            onClose={() => {
+              close();
+              // Ready to type the question, or to go on writing.
+              if (node.isTextblock) focusBlock(editor, target.pos);
+            }}
           />
         </Popover>
       )}
