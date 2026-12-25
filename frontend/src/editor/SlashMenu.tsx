@@ -5,7 +5,7 @@ import { useMemo, useState, useSyncExternalStore } from "react";
 import { Popover } from "../ui/Popover";
 import { insertFromSlash } from "./blocks";
 import { InsertList, nextActive } from "./InsertList";
-import { filterItems, type MenuItem } from "./kinds";
+import { bestMatch, filterItems, type MenuItem } from "./kinds";
 
 const key = new PluginKey("slashMenu");
 type Props = SuggestionProps<MenuItem, MenuItem>;
@@ -67,8 +67,8 @@ export function SlashMenu({ store }: { store: SlashStore }) {
 }
 
 function OpenMenu({ props, store }: { props: Props; store: SlashStore }) {
-  const [active, setActive] = useState(0);
-  const { items, clientRect, editor } = props;
+  const { items, clientRect, editor, query } = props;
+  const [active, setActive] = useState(() => bestMatch(items, query));
   const anchor = useMemo(
     () => ({
       getBoundingClientRect: () => clientRect?.() ?? new DOMRect(),
@@ -91,10 +91,11 @@ function OpenMenu({ props, store }: { props: Props; store: SlashStore }) {
   };
 
   return (
-    <Popover anchor={anchor} onClose={() => exitSuggestion(editor.view, key)}>
+    <Popover className="menu" anchor={anchor} onClose={() => exitSuggestion(editor.view, key)}>
       <InsertList
         label="Insert a block"
         items={items}
+        query={query}
         active={active}
         onActive={setActive}
         onSelect={(item) => props.command(item)}

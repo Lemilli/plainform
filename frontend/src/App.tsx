@@ -1,9 +1,11 @@
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation } from "react-router";
+import { createBrowserRouter, Link, Navigate, Outlet, RouterProvider, useLocation } from "react-router";
 import { ApiError, api } from "./api/client";
 import { AuthPage } from "./pages/AuthPage";
 import { FormsPage } from "./pages/FormsPage";
+import { ResponsesPage } from "./pages/ResponsesPage";
 import { PublicFormPage } from "./pages/PublicFormPage";
+import { Message } from "./ui/Message";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -18,7 +20,16 @@ const queryClient = new QueryClient({
 function RequireUser() {
   const location = useLocation();
   const { data, error } = useQuery({ queryKey: ["me"], queryFn: api.me, staleTime: Infinity });
-  if (error) return <p className="page-message">{error.message}</p>;
+  if (error) {
+    return (
+      <Message title="Plainform didn't load">
+        <p>{error.message}</p>
+        <button type="button" className="btn" onClick={() => window.location.reload()}>
+          Try again
+        </button>
+      </Message>
+    );
+  }
   if (!data) return null;
   if (!data.user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   return <Outlet />;
@@ -32,6 +43,7 @@ const router = createBrowserRouter([
     element: <RequireUser />,
     children: [
       { path: "/", element: <FormsPage /> },
+      { path: "/forms/:id/responses", element: <ResponsesPage /> },
       {
         path: "/forms/:id/edit",
         // The editor is most of the code. People filling in a form never need it.
@@ -39,7 +51,16 @@ const router = createBrowserRouter([
       },
     ],
   },
-  { path: "*", element: <p className="page-message">This page doesn't exist.</p> },
+  {
+    path: "*",
+    element: (
+      <Message title="This page doesn't exist">
+        <Link className="btn" to="/">
+          Go to my forms
+        </Link>
+      </Message>
+    ),
+  },
 ]);
 
 export function App() {

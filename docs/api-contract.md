@@ -67,9 +67,10 @@ Text that is only spaces counts as empty.
 
 | Request | Body | Success | Errors |
 |---|---|---|---|
-| `GET /auth/me` | | `200 { user: User or null }`, also sets the CSRF cookie | |
+| `GET /auth/me` | | `200 { user: User or null, demo_available: boolean }`, also sets the CSRF cookie | |
 | `POST /auth/signup` | `{ email, password }` | `201 { user }`, logged in | `422 invalid_input` |
 | `POST /auth/login` | `{ email, password }` | `200 { user }` | `400 invalid_credentials`, `429 rate_limited` |
+| `POST /auth/demo` | | `200 { user }`, logged in to the demo account | `404` when no demo account is set up, `429 rate_limited` |
 | `POST /auth/logout` | | `204` | |
 
 `User = { id, email }`. Emails are compared without regard to case. Other owner endpoints return `401 not_authenticated` when logged out.

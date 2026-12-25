@@ -55,7 +55,7 @@ export function TextToolbar({ editor }: { editor: Editor }) {
   return (
     <BubbleMenu
       editor={editor}
-      className="popover text-toolbar"
+      className="toolbar toolbar--inline"
       options={{ placement: "top", onHide: closeLink }}
       shouldShow={({ state, editor }) => {
         const { from, to, $from, $to } = state.selection;
@@ -69,45 +69,48 @@ export function TextToolbar({ editor }: { editor: Editor }) {
             <button
               key={name}
               type="button"
-              className="icon-button"
+              className="icon-btn"
               aria-label={label}
               title={label}
               aria-pressed={active[name]}
               onClick={() => editor.chain().focus().toggleMark(name).run()}
             >
-              <Icon size={16} aria-hidden />
+              <Icon className="icon" aria-hidden />
             </button>
           ))}
+          <span className="toolbar__line" />
           <button
             type="button"
-            className="icon-button"
-            aria-label="Link"
-            title="Link"
+            className="icon-btn"
+            aria-label="Add a link"
+            title="Add a link"
             aria-pressed={active.link}
             onClick={() => setLink(editor.getAttributes("link").href ?? "")}
           >
-            <Link size={16} aria-hidden />
+            <Link className="icon" aria-hidden />
           </button>
           {active.link && (
             <button
               type="button"
-              className="icon-button"
+              className="icon-btn"
               aria-label="Remove link"
               title="Remove link"
               onClick={() => editor.chain().focus().extendMarkRange("link").unsetLink().run()}
             >
-              <Unlink size={16} aria-hidden />
+              <Unlink className="icon" aria-hidden />
             </button>
           )}
         </>
       ) : (
         <form
+          className="toolbar__link"
           onSubmit={(event) => {
             event.preventDefault();
             saveLink();
           }}
         >
           <input
+            className="field"
             autoFocus
             value={link}
             placeholder="Paste a link"
@@ -124,7 +127,7 @@ export function TextToolbar({ editor }: { editor: Editor }) {
               editor.commands.focus();
             }}
           />
-          <button type="submit" className="text-button">
+          <button type="submit" className="btn btn--quiet">
             Add link
           </button>
         </form>

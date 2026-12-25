@@ -9,11 +9,11 @@ FROM python:3.13-slim AS backend
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 COPY backend/requirements.txt ./
-RUN --mount=type=cache,target=/root/.cache/pip pip install -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
 
 FROM backend AS dev
 COPY backend/requirements-dev.txt ./
-RUN --mount=type=cache,target=/root/.cache/pip pip install -r requirements-dev.txt
+RUN pip install --no-cache-dir -r requirements-dev.txt
 COPY backend/ ./
 
 FROM backend AS production

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { QuestionAttrs } from "../api/types";
 import { continueBelow, deleteBlock, duplicateBlock, insertAfter, insertFromSlash, turnInto } from "./blocks";
 import { createExtensions } from "./extensions";
-import { filterItems } from "./kinds";
+import { bestMatch, filterItems } from "./kinds";
 import { normalizeLink } from "./TextToolbar";
 
 let editor: Editor;
@@ -134,13 +134,17 @@ describe("copy and paste", () => {
 });
 
 describe("menu search", () => {
-  const labels = (query: string) => filterItems(query).map((i) => i.label);
-  it("finds blocks by label and keyword, best match first", () => {
-    expect(labels("")).toHaveLength(12);
-    expect(labels("text")[0]).toBe("Text");
-    expect(labels("multiple ch")).toEqual(["Multiple choice"]);
-    expect(labels("radio")).toEqual(["Multiple choice"]);
-    expect(labels("zzz")).toEqual([]);
+  const find = (query: string) => {
+    const items = filterItems(query);
+    return { labels: items.map((i) => i.label), best: items[bestMatch(items, query)]?.label };
+  };
+  it("finds blocks by name and keyword, and highlights the best match", () => {
+    expect(find("").labels).toHaveLength(12);
+    expect(find("he")).toEqual({ labels: ["Checkboxes", "Heading 1", "Heading 2", "Heading 3"], best: "Heading 1" });
+    expect(find("text").best).toBe("Text");
+    expect(find("multiple ch").labels).toEqual(["Multiple choice"]);
+    expect(find("radio").labels).toEqual(["Multiple choice"]);
+    expect(find("zzz")).toEqual({ labels: [], best: undefined });
   });
 });
 

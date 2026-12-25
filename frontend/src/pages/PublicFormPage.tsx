@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "react-router";
 import { ApiError, api } from "../api/client";
 import { FormFill } from "../form/FormFill";
+import { Message } from "../ui/Message";
 
 export function PublicFormPage() {
   const { publicId = "" } = useParams();
@@ -27,19 +28,33 @@ export function PublicFormPage() {
   if (error) {
     const missing = error instanceof ApiError && error.status === 404;
     return missing ? (
-      <Message title="We can't find this form" text="Check that the link is complete, or ask the person who sent it." />
+      <Message title="We can't find this form">
+        <p>Check that the link is complete, or ask the person who sent it.</p>
+      </Message>
     ) : (
-      <Message title="The form didn't load" text={error.message} />
+      <Message title="The form didn't load">
+        <p>{error.message}</p>
+      </Message>
     );
   }
   if (!form) return null;
-  if (done) return <Message title="Thank you" text="Your answers have been sent." />;
+  if (done) {
+    return (
+      <Message form={form.title} title="Thank you">
+        <p>Your answers have been sent.</p>
+      </Message>
+    );
+  }
   if (closed || form.status === "closed") {
-    return <Message title="This form is closed" text="It isn't accepting answers any more." />;
+    return (
+      <Message form={form.title} title="This form is closed">
+        <p>It isn't accepting answers any more.</p>
+      </Message>
+    );
   }
 
   return (
-    <main>
+    <main className="fill">
       <FormFill
         title={form.title}
         doc={form.doc}
@@ -54,15 +69,6 @@ export function PublicFormPage() {
           }
         }}
       />
-    </main>
-  );
-}
-
-function Message({ title, text }: { title: string; text: string }) {
-  return (
-    <main className="form-message">
-      <h1>{title}</h1>
-      <p>{text}</p>
     </main>
   );
 }

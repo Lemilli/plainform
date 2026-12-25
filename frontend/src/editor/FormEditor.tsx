@@ -1,5 +1,4 @@
 import { EditorContent, useEditor } from "@tiptap/react";
-import { ArrowRight } from "lucide-react";
 import { useRef, useState } from "react";
 import type { FormDoc } from "../api/types";
 import { BlockHandle } from "./BlockHandle";
@@ -8,7 +7,6 @@ import { createExtensions } from "./extensions";
 import { QuestionErrors } from "./QuestionView";
 import { SlashMenu, SlashStore } from "./SlashMenu";
 import { TextToolbar } from "./TextToolbar";
-import "../form/form.css";
 import "./editor.css";
 
 type Props = {
@@ -31,7 +29,7 @@ export function FormEditor({ title: initialTitle, doc, errors = NO_ERRORS, onTit
   const editor = useEditor({
     extensions,
     content: doc.content.length ? doc : EMPTY,
-    editorProps: { attributes: { class: "doc", "aria-label": "Form content", role: "textbox", "aria-multiline": "true" } },
+    editorProps: { attributes: { "aria-label": "Form content", role: "textbox", "aria-multiline": "true" } },
     onUpdate: ({ editor }) => onDocChange(editor.getJSON() as FormDoc),
   });
 
@@ -41,9 +39,9 @@ export function FormEditor({ title: initialTitle, doc, errors = NO_ERRORS, onTit
   };
 
   return (
-    <div className="form-page form-editor">
+    <main className="page page--editor">
       <textarea
-        className="form-title"
+        className="page__title title-input"
         rows={1}
         maxLength={200}
         value={title}
@@ -70,10 +68,16 @@ export function FormEditor({ title: initialTitle, doc, errors = NO_ERRORS, onTit
       <SlashMenu store={slash} />
       <TextToolbar editor={editor} />
       <div className="write-at-end" onClick={writeAtEnd} aria-hidden />
-      <button type="button" className="submit-button" disabled title="People can submit once the form is published.">
-        Submit
-        <ArrowRight size={18} aria-hidden />
-      </button>
-    </div>
+      <div className="block block--submit">
+        <button
+          type="button"
+          className="btn btn--large btn--primary btn--inactive"
+          aria-disabled="true"
+          title="People can submit once the form is published."
+        >
+          Submit
+        </button>
+      </div>
+    </main>
   );
 }

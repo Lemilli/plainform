@@ -27,7 +27,7 @@ export function Popover({ anchor, placement = "bottom-start", onClose, className
         strategy: "fixed",
         placement,
         middleware: [
-          offset(6),
+          offset(8),
           flip({ padding: 8 }),
           shift({ padding: 8 }),
           size({

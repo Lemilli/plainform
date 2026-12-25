@@ -1,11 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, Check, CircleAlert, Eye, Info, LoaderCircle, RotateCw, Share } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useBlocker, useParams } from "react-router";
 import { ApiError, api } from "../api/client";
 import type { FormDetail, FormDoc } from "../api/types";
 import { Autosaver, type SaveStatus } from "../editor/autosave";
 import { FormEditor } from "../editor/FormEditor";
+import { questionsIn } from "../form/answers";
 import { FormFill } from "../form/FormFill";
+import { FormTopBar } from "../ui/FormTopBar";
+import { Message } from "../ui/Message";
+import { ShareDialog } from "../ui/ShareDialog";
 
 export function EditorPage() {
   const { id = "" } = useParams();
@@ -21,18 +26,18 @@ export function EditorPage() {
 
   if (form.error) {
     const missing = form.error instanceof ApiError && form.error.status === 404;
-    return <p className="page-message">{missing ? "This form doesn't exist." : form.error.message}</p>;
+    return (
+      <Message title={missing ? "This form doesn't exist" : "The form didn't load"}>
+        <p>{missing ? "It may have been deleted." : form.error.message}</p>
+        <Link className="btn" to="/">
+          Go to my forms
+        </Link>
+      </Message>
+    );
   }
   if (!form.data) return null;
   return <Editor key={id} initial={form.data} onReload={() => window.location.reload()} />;
 }
-
-const STATUS: Record<SaveStatus, string> = {
-  saved: "Saved",
-  saving: "Saving…",
-  error: "Couldn't save",
-  conflict: "Not saved",
-};
 
 function Editor({ initial, onReload }: { initial: FormDetail; onReload: () => void }) {
   const queryClient = useQueryClient();
@@ -40,8 +45,11 @@ function Editor({ initial, onReload }: { initial: FormDetail; onReload: () => vo
   // The document as it is on screen, which may be ahead of what is saved.
   const draft = useRef({ title: initial.title, doc: initial.draft_doc });
   const [preview, setPreview] = useState<{ title: string; doc: FormDoc; done: boolean } | null>(null);
+  const [title, setTitle] = useState(initial.title);
   const [status, setStatus] = useState<SaveStatus>("saved");
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [canPublish, setCanPublish] = useState(() => questionsIn(initial.draft_doc).length > 0);
+  const [sharing, setSharing] = useState<"published" | "opened" | null>(null);
   const [saver] = useState(
     () =>
       new Autosaver({
@@ -62,6 +70,7 @@ function Editor({ initial, onReload }: { initial: FormDetail; onReload: () => vo
       return api.publishForm(initial.id, saver.revision);
     },
     onSuccess: (published) => {
+      if (form.status === "draft") setSharing("published");
       setForm(published);
       void queryClient.invalidateQueries({ queryKey: ["forms"] });
     },
@@ -95,6 +104,26 @@ function Editor({ initial, onReload }: { initial: FormDetail; onReload: () => vo
     return () => window.removeEventListener("beforeunload", warn);
   }, [saver]);
 
+  const onDocChange = (doc: FormDoc) => {
+    const before = new Map(questions(draft.current.doc));
+    draft.current.doc = doc;
+    saver.change({ draft_doc: doc });
+    const now = questions(doc);
+    setCanPublish(now.length > 0);
+    // A problem goes away once its question is edited or removed. Publishing checks again.
+    setErrors((old) => {
+      const same = new Set(now.filter(([id, json]) => before.get(id) === json).map(([id]) => id));
+      const left = Object.entries(old).filter(([id]) => same.has(id));
+      return left.length === Object.keys(old).length ? old : Object.fromEntries(left);
+    });
+  };
+
+  const showProblem = () => {
+    const first = questionsIn(draft.current.doc).find(({ id }) => errors[id]);
+    document.querySelector(`[data-question-id="${first?.id}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+  };
+  const problems = Object.keys(errors).length;
+
   const isLive = form.status !== "draft";
   const upToDate = isLive && !form.has_unpublished_changes && status === "saved";
 
@@ -102,89 +131,143 @@ function Editor({ initial, onReload }: { initial: FormDetail; onReload: () => vo
     <>
       {preview && (
         <>
-          <header className="top-bar">
-            <button type="button" className="button-quiet" autoFocus onClick={() => setPreview(null)}>
+          <div className="notice notice--bar topbar--sticky">
+            <p className="notice__text">Preview. Answers aren't saved.</p>
+            <button type="button" className="btn" autoFocus onClick={() => setPreview(null)}>
+              <ArrowLeft className="icon" aria-hidden />
               Back to editor
             </button>
-            <span className="save-status">Preview. Answers aren't saved.</span>
-          </header>
+          </div>
           {preview.done ? (
-            <main className="form-message">
-              <h1>Thank you</h1>
-              <p>This is what people see after they submit.</p>
-            </main>
+            <Message form={preview.title} title="Thank you">
+              <p>Your answers have been sent.</p>
+            </Message>
           ) : (
-            <FormFill
-              title={preview.title}
-              doc={preview.doc}
-              onSubmit={async () => setPreview({ ...preview, done: true })}
-            />
+            <main className="fill">
+              <FormFill
+                title={preview.title}
+                doc={preview.doc}
+                onSubmit={async () => {
+                  setPreview({ ...preview, done: true });
+                  window.scrollTo(0, 0);
+                }}
+              />
+            </main>
           )}
         </>
       )}
-      {/* Stays mounted under the preview, which keeps the cursor and the undo history. */}
-      <div hidden={preview !== null}>
-      <header className="top-bar">
-        <Link to="/">My forms</Link>
-        <span className="save-status" role="status" data-status={status}>
-          {STATUS[status]}
-        </span>
-        {status === "error" && (
-          <button type="button" className="button-quiet" onClick={() => void saver.flush().catch(() => {})}>
-            Retry
+
+      {/* Stays mounted under the preview, which keeps the undo history. */}
+      <div className="fill" hidden={preview !== null}>
+        <FormTopBar id={form.id} title={title} responses={form.response_count} tab="edit">
+          <SaveState status={status} onRetry={() => void saver.flush().catch(() => {})} />
+          <button
+            type="button"
+            className="btn btn--quiet"
+            onClick={() => {
+              setPreview({ ...draft.current, done: false });
+              window.scrollTo(0, 0);
+            }}
+          >
+            <Eye className="icon" aria-hidden />
+            <span className="btn__label">Preview</span>
           </button>
+          <button type="button" className="btn" disabled={!isLive} onClick={() => setSharing("opened")}>
+            <Share className="icon" aria-hidden />
+            <span className="btn__label">Share</span>
+          </button>
+          <button
+            type="button"
+            className="btn btn--primary"
+            disabled={!canPublish || publish.isPending || upToDate || status === "conflict"}
+            aria-busy={publish.isPending}
+            onClick={() => publish.mutate()}
+          >
+            {upToDate ? "Published" : isLive ? "Publish changes" : "Publish"}
+          </button>
+        </FormTopBar>
+
+        {status === "conflict" && (
+          <div className="notice notice--bar" role="alert">
+            <Info className="icon" aria-hidden />
+            <p className="notice__text">
+              This form was changed in another tab. Reload to get the latest version before you edit.
+            </p>
+            <button type="button" className="btn" onClick={onReload}>
+              <RotateCw className="icon" aria-hidden />
+              Reload
+            </button>
+          </div>
         )}
-        <button
-          type="button"
-          className="button-quiet"
-          onClick={() => {
-            setPreview({ ...draft.current, done: false });
-            window.scrollTo(0, 0);
+        {publish.error && status !== "conflict" && (problems > 0 || !isInvalidForm(publish.error)) && (
+          <div className="notice notice--bar notice--error" role="alert">
+            <CircleAlert className="icon" aria-hidden />
+            <p className="notice__text">
+              {problems > 0
+                ? `We couldn't publish your form. Fix ${problems} ${problems === 1 ? "problem" : "problems"}, then publish again.`
+                : publish.error.message}
+            </p>
+            {problems > 0 && (
+              <button type="button" className="btn" onClick={showProblem}>
+                Show problem
+              </button>
+            )}
+          </div>
+        )}
+
+        <FormEditor
+          title={initial.title}
+          doc={initial.draft_doc}
+          errors={errors}
+          onTitleChange={(next) => {
+            draft.current.title = next;
+            setTitle(next);
+            saver.change({ title: next });
           }}
-        >
-          Preview
-        </button>
-        {isLive && (
-          <a className="button-quiet" href={`/f/${form.public_id}`} target="_blank" rel="noreferrer">
-            Open form
-          </a>
-        )}
-        <button
-          type="button"
-          className="button-primary"
-          disabled={publish.isPending || upToDate || status === "conflict"}
-          onClick={() => publish.mutate()}
-        >
-          {upToDate ? "Published" : isLive ? "Publish changes" : "Publish"}
-        </button>
-      </header>
-      {status === "conflict" && (
-        <div className="notice" role="alert">
-          This form was changed in another tab. Reload to get the latest version. Your last edits here will be lost.
-          <button type="button" className="button-quiet" onClick={onReload}>
-            Reload
-          </button>
-        </div>
-      )}
-      {publish.error && status !== "conflict" && (
-        <div className="notice" role="alert">
-          {publish.error.message}
-        </div>
-      )}
-      <FormEditor
-        title={initial.title}
-        doc={initial.draft_doc}
-        errors={errors}
-        onTitleChange={(title) => {
-          draft.current.title = title;
-          saver.change({ title });
-        }}
-        onDocChange={(doc) => {
-          draft.current.doc = doc;
-          saver.change({ draft_doc: doc });
-        }}
-      />
+          onDocChange={onDocChange}
+        />
       </div>
+
+      {sharing && (
+        <ShareDialog
+          form={form}
+          justPublished={sharing === "published"}
+          // The draft may have moved on, so only the availability is taken over.
+          onChange={({ status }) => setForm((current) => ({ ...current, status }))}
+          onClose={() => setSharing(null)}
+        />
+      )}
     </>
+  );
+}
+
+const isInvalidForm = (error: Error) =>
+  error instanceof ApiError && error.code === "invalid_form" && Object.keys(error.errors).length > 0;
+
+const questions = (doc: FormDoc): [string, string][] =>
+  doc.content.flatMap((block) => (block.type === "question" ? [[block.attrs.id, JSON.stringify(block)]] : []));
+
+function SaveState({ status, onRetry }: { status: SaveStatus; onRetry: () => void }) {
+  if (status === "conflict") return null;
+  if (status === "error") {
+    return (
+      <span className="save save--failed" role="status">
+        <CircleAlert className="icon icon--small" aria-hidden />
+        Couldn't save
+        <button type="button" className="text-btn" onClick={onRetry}>
+          Retry
+        </button>
+      </span>
+    );
+  }
+  return (
+    <span className="save" role="status">
+      {status === "saving" ? (
+        <LoaderCircle className="icon icon--small icon--spin" aria-hidden />
+      ) : (
+        <Check className="icon icon--small" aria-hidden />
+      )}
+      {status === "saving" ? "Saving" : "Saved"}
+    </span>
   );
 }

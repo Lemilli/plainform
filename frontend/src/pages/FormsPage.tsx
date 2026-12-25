@@ -1,19 +1,33 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Check, Copy, Ellipsis, Lock, LockOpen, Plus, Trash2 } from "lucide-react";
+import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { api } from "../api/client";
+import type { FormSummary } from "../api/types";
+import { publicUrl } from "../ui/CopyLink";
+import { ConfirmDialog } from "../ui/Dialog";
+import { ErrorText } from "../ui/ErrorText";
+import { countResponses, formatDate } from "../ui/format";
+import { Popover } from "../ui/Popover";
 
 const STATUS = { draft: "Draft", published: "Published", closed: "Closed" };
 
 export function FormsPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const forms = useQuery({ queryKey: ["forms"], queryFn: api.listForms });
+  const me = useQuery({ queryKey: ["me"], queryFn: api.me, staleTime: Infinity });
+  const forms = useQuery({ queryKey: ["forms"], queryFn: api.listForms, staleTime: 0 });
+  const [deleting, setDeleting] = useState<FormSummary | null>(null);
+
   const create = useMutation({
     mutationFn: api.createForm,
-    onSuccess: (form) => {
-      queryClient.setQueryData(["form", form.id], form);
-      void queryClient.invalidateQueries({ queryKey: ["forms"] });
-      navigate(`/forms/${form.id}/edit`);
+    onSuccess: (form) => navigate(`/forms/${form.id}/edit`),
+  });
+  const remove = useMutation({
+    mutationFn: (form: FormSummary) => api.deleteForm(form.id),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["forms"] });
+      setDeleting(null);
     },
   });
   const logout = useMutation({
@@ -24,31 +38,187 @@ export function FormsPage() {
     },
   });
   const error = forms.error ?? create.error ?? logout.error;
+  const items = forms.data?.items;
+
+  const newForm = (
+    <button type="button" className="btn btn--primary" disabled={create.isPending} onClick={() => create.mutate()}>
+      <Plus className="icon" aria-hidden />
+      New form
+    </button>
+  );
 
   return (
-    <main className="forms-page">
-      <header>
-        <h1>My forms</h1>
-        <button type="button" className="button-quiet" onClick={() => logout.mutate()}>
-          Log out
-        </button>
-        <button type="button" className="button-primary" disabled={create.isPending} onClick={() => create.mutate()}>
-          New form
-        </button>
+    <>
+      <header className="topbar topbar--app">
+        <Link className="wordmark" to="/">
+          Plainform
+        </Link>
+        <div className="topbar__side">
+          <span className="topbar__account">{me.data?.user?.email}</span>
+          <button type="button" className="btn btn--quiet" onClick={() => logout.mutate()}>
+            Log out
+          </button>
+        </div>
       </header>
-      {error && <p className="field-error">{error.message}</p>}
-      {forms.data?.items.length === 0 && <p>No forms yet. Create your first one.</p>}
-      <ul>
-        {forms.data?.items.map((form) => (
-          <li key={form.id}>
-            <Link to={`/forms/${form.id}/edit`}>{form.title || "Untitled"}</Link>
-            <span>{STATUS[form.status]}</span>
-            <span>
-              {form.response_count} {form.response_count === 1 ? "response" : "responses"}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </main>
+      <main className="app">
+        <div className="app__head">
+          <h1 className="app__title">My forms</h1>
+          {Boolean(items?.length) && newForm}
+        </div>
+        {error && <ErrorText>{error.message}</ErrorText>}
+        {items?.length === 0 && (
+          <div className="empty">
+            <h2 className="empty__title">Make your first form</h2>
+            <p className="empty__text">Type it like a document, publish it, and send the link. Answers show up here.</p>
+            {newForm}
+          </div>
+        )}
+        {Boolean(items?.length) && (
+          <table className="table table--forms">
+            <colgroup className="is-wide">
+              <col />
+              <col style={{ width: 130 }} />
+              <col style={{ width: 120 }} />
+              <col style={{ width: 180 }} />
+              <col style={{ width: 64 }} />
+            </colgroup>
+            <thead>
+              <tr>
+                <th scope="col">Form</th>
+                <th scope="col">Status</th>
+                <th scope="col" className="is-number">
+                  Responses
+                </th>
+                <th scope="col" className="is-date">
+                  Last edited
+                </th>
+                <th scope="col">
+                  <span className="visually-hidden">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {items!.map((form) => (
+                <FormRow key={form.id} form={form} onDelete={() => setDeleting(form)} />
+              ))}
+            </tbody>
+          </table>
+        )}
+      </main>
+      {deleting && (
+        <ConfirmDialog
+          title={`Delete “${deleting.title || "Untitled"}”?`}
+          text={
+            deleting.response_count
+              ? `This also deletes its ${countResponses(deleting.response_count)}. You can't undo this.`
+              : "You can't undo this."
+          }
+          action="Delete form"
+          busy={remove.isPending}
+          error={remove.error?.message}
+          onConfirm={() => remove.mutate(deleting)}
+          onClose={() => {
+            remove.reset();
+            setDeleting(null);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function FormRow({ form, onDelete }: { form: FormSummary; onDelete: () => void }) {
+  const queryClient = useQueryClient();
+  const button = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const isClosed = form.status === "closed";
+  const availability = useMutation({
+    mutationFn: () => api.setAvailability(form.id, isClosed),
+    onSuccess: () => {
+      setOpen(false);
+      return queryClient.invalidateQueries({ queryKey: ["forms"] });
+    },
+  });
+  const status = <span className={`status status--${form.status}`}>{STATUS[form.status]}</span>;
+  const close = () => {
+    setOpen(false);
+    setCopied(false);
+  };
+
+  return (
+    <tr>
+      <th scope="row">
+        <Link className="form-link" to={`/forms/${form.id}/edit`}>
+          {form.title || "Untitled"}
+        </Link>
+        <div className="form-meta">
+          {status}
+          <span>{countResponses(form.response_count)}</span>
+          <span>{formatDate(form.updated_at)}</span>
+        </div>
+      </th>
+      <td className="is-wide">{status}</td>
+      <td className="is-wide is-number">
+        {form.response_count ? (
+          <Link to={`/forms/${form.id}/responses`} aria-label={countResponses(form.response_count)}>
+            {form.response_count}
+          </Link>
+        ) : (
+          0
+        )}
+      </td>
+      <td className="is-wide is-date">{formatDate(form.updated_at)}</td>
+      <td>
+        <button
+          ref={button}
+          type="button"
+          className="icon-btn"
+          aria-label={`Options for ${form.title || "Untitled"}`}
+          aria-expanded={open}
+          onClick={() => (open ? close() : setOpen(true))}
+        >
+          <Ellipsis className="icon" aria-hidden />
+        </button>
+        {open && button.current && (
+          <Popover className="menu" anchor={button.current} placement="bottom-end" onClose={close}>
+            {form.status !== "draft" && (
+              <>
+                <button
+                  type="button"
+                  className="menu__item"
+                  onClick={() => navigator.clipboard.writeText(publicUrl(form.public_id)).then(() => setCopied(true))}
+                >
+                  {copied ? <Check className="icon" aria-hidden /> : <Copy className="icon" aria-hidden />}
+                  <span role="status">{copied ? "Copied" : "Copy link"}</span>
+                </button>
+                <button
+                  type="button"
+                  className="menu__item"
+                  disabled={availability.isPending}
+                  onClick={() => availability.mutate()}
+                >
+                  {isClosed ? <LockOpen className="icon" aria-hidden /> : <Lock className="icon" aria-hidden />}
+                  {isClosed ? "Reopen form" : "Close form"}
+                </button>
+                {availability.error && <ErrorText>{availability.error.message}</ErrorText>}
+                <div className="menu__line" />
+              </>
+            )}
+            <button
+              type="button"
+              className="menu__item menu__item--danger"
+              onClick={() => {
+                close();
+                onDelete();
+              }}
+            >
+              <Trash2 className="icon" aria-hidden />
+              Delete
+            </button>
+          </Popover>
+        )}
+      </td>
+    </tr>
   );
 }

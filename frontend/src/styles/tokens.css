@@ -1,17 +1,109 @@
-/* Placeholder values. The approved design replaces these; components use only the variables. */
+/* Plainform design tokens. Every screen uses only these variables. */
 :root {
-  --font-sans: system-ui, sans-serif;
-  --color-text: #22252a;
-  --color-text-muted: #646a73;
-  --color-placeholder: #767c85;
+  /* Type family: Atkinson Hyperlegible Next, self-hosted through Fontsource */
+  --font-sans: "Atkinson Hyperlegible Next Variable", "Helvetica Neue", Arial, sans-serif;
+
+  /* Colours: text */
+  --color-text: #18201b;
+  --color-text-muted: #4f5a53;
+  --color-placeholder: #606a63;
+  --color-text-disabled: #8a938d;
+
+  /* Colours: surfaces */
   --color-surface: #ffffff;
-  --color-surface-hover: #f2f3f4;
-  --color-border: #d3d6da;
-  --color-accent: #1f6f54;
-  --color-accent-soft: #e3f0eb;
+  --color-surface-quiet: #f5f7f5;
+  --color-surface-hover: #ebeeeb;
+  --color-overlay: rgb(24 32 27 / 45%);
+
+  /* Colours: lines */
+  --color-border: #dce1dd;
+  --color-border-field: #7b867f;
+
+  /* Colours: accent, for the main action, focus and selected answers */
+  --color-accent: #00694b;
+  --color-accent-hover: #005139;
+  --color-accent-soft: #e3f1ea;
   --color-on-accent: #ffffff;
+
+  /* Colours: problems and deleting */
   --color-danger: #b3261e;
-  --radius: 6px;
-  --shadow-menu: 0 4px 16px rgb(0 0 0 / 12%), 0 0 0 1px rgb(0 0 0 / 8%);
+  --color-danger-hover: #8f1c16;
+  --color-danger-soft: #fcefed;
+  --color-on-danger: #ffffff;
+
+  /* Type sizes */
+  --text-xs: 0.8125rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: 2rem;
+  --text-4xl: 2.5rem;
+
+  /* Type weights, line heights, letter spacing */
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+  --leading-tight: 1.15;
+  --leading-snug: 1.35;
+  --leading-body: 1.5;
+  --tracking-title: -0.02em;
+
+  /* Spacing */
+  --space-0: 2px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --space-9: 96px;
+
+  /* Corner radius */
+  --radius-s: 4px;
+  --radius-m: 6px;
+  --radius-l: 10px;
+  --radius-full: 999px;
+
+  /* Borders */
+  --border-line: 1px solid var(--color-border);
+  --border-field: 1px solid var(--color-border-field);
+  --border-accent: 1px solid var(--color-accent);
+  --border-danger: 1px solid var(--color-danger);
+  --border-clear: 1px solid transparent;
+  --border-drop: 3px solid var(--color-accent);
+  --border-radio: 6px solid var(--color-accent);
+
+  /* Shadows */
+  --shadow-menu: 0 0 0 1px rgb(24 32 27 / 8%), 0 6px 20px rgb(24 32 27 / 14%);
+  --shadow-dialog: 0 0 0 1px rgb(24 32 27 / 6%), 0 16px 48px rgb(24 32 27 / 22%);
+  --shadow-panel: -8px 0 28px rgb(24 32 27 / 10%);
+
+  /* Focus: the same ring everywhere */
+  --focus-ring: 2px solid var(--color-accent);
+  --focus-offset: 2px;
+  --focus-offset-inside: -2px;
+
+  /* Sizes */
   --page-width: 700px;
+  --list-width: 960px;
+  --answer-width: 420px;
+  --answer-width-short: 200px;
+  --auth-width: 400px;
+  --dialog-width: 480px;
+  --menu-width: 260px;
+  --panel-width: 480px;
+  --topbar-height: 56px;
+  --control-height: 40px;
+  --control-height-small: 28px;
+  --field-height: 48px;
+  --long-answer-height: 120px;
+  --mark-size: 20px;
+  --icon-size: 18px;
+  --icon-size-small: 16px;
+  --caret-width: 2px;
 }

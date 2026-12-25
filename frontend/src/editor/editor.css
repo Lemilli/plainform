@@ -1,24 +1,69 @@
-/* Controls that exist only while editing. */
-.form-title::placeholder,
-.question input::placeholder {
+/* The parts of the design that depend on how the document is built. */
+.page--editor {
+  --gutter: calc(var(--space-8) + var(--space-2));
+}
+.title-input {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  resize: none;
+  overflow: hidden;
+  field-sizing: content;
+}
+:root .title-input:focus-visible {
+  outline: none;
+}
+.title-input::placeholder {
   color: var(--color-placeholder);
+  opacity: 1;
 }
 
-/* The document reaches into the gutter, so blocks can be dropped there too. */
+/* The document reaches into the margin, so that blocks can be dropped there too. */
 .editor-frame {
   position: relative;
-  margin: 0 calc(-1 * var(--page-gutter));
+  margin: 0 calc(-1 * var(--gutter));
+}
+.editor-frame .tiptap {
+  padding: 1px var(--gutter) 0;
+}
+:root .tiptap:focus-visible {
+  outline: none;
+}
+.editor-frame > .gutter {
+  left: var(--space-2);
+  z-index: 1;
 }
 
-.form-editor .tiptap {
-  padding: 0 var(--page-gutter);
-  outline: 0;
+.tiptap > * {
+  margin-top: var(--space-4);
 }
-
-.tiptap hr.ProseMirror-selectednode {
-  outline: 2px solid var(--color-accent);
+.tiptap > :is(h1, h2, h3, hr, .node-question),
+.tiptap > :is(hr, .node-question) + * {
+  margin-top: var(--space-6);
 }
-
+.tiptap .block {
+  margin-top: 0;
+}
+.tiptap h1 {
+  font-size: var(--text-2xl);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-title);
+}
+.tiptap h2 {
+  font-size: var(--text-xl);
+  line-height: var(--leading-snug);
+}
+.tiptap h3 {
+  font-size: var(--text-lg);
+  line-height: var(--leading-snug);
+}
+.tiptap hr {
+  margin-bottom: 0;
+  border: 0;
+  border-top: var(--border-line);
+}
 .tiptap .is-empty[data-placeholder]:not([data-placeholder=""])::before {
   content: attr(data-placeholder);
   float: left;
@@ -26,246 +71,139 @@
   color: var(--color-placeholder);
   pointer-events: none;
 }
-
-.drop-cursor {
-  background: var(--color-accent);
-  border-radius: 2px;
+.tiptap ::selection {
+  background: var(--color-accent-soft);
 }
 
-.react-renderer.ProseMirror-selectednode .question {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 6px;
+.question__title.is-blank {
+  position: relative;
+  min-width: 8em;
 }
-
-.question-title.is-empty::before {
-  content: "Type a question";
+.question__title.is-blank::before {
+  content: "Question title";
   position: absolute;
-  left: 0;
   color: var(--color-placeholder);
   pointer-events: none;
 }
 
-.question-title.is-empty > [data-node-view-content] {
-  min-width: 136px;
+/* At rest a required question says so in words. The switch appears when the question is in use. */
+.tiptap .question__required .switch__track {
+  display: none;
 }
-
-.required-toggle {
-  flex: none;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: none;
-  color: var(--color-text-muted);
-  font-weight: 600;
-  line-height: 28px;
-  cursor: pointer;
+.tiptap .question__required[aria-checked="false"] {
   opacity: 0;
 }
-
-.question:hover .required-toggle,
-.question:focus-within .required-toggle,
-.required-toggle:focus-visible {
+.tiptap .block--question:is(:hover, :focus-within) .question__required,
+.tiptap .question__required:focus-visible {
   opacity: 1;
 }
-
-.required-toggle[aria-pressed="true"] {
-  opacity: 1;
-  color: var(--color-accent);
-  background: var(--color-accent-soft);
+.tiptap .block--question:is(:hover, :focus-within) .switch__track {
+  display: inline-flex;
 }
 
-.question input {
+.field--date {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--color-placeholder);
+}
+.tiptap .option {
+  cursor: text;
+}
+.option__input {
   flex: 1;
   min-width: 0;
   padding: 0;
   border: 0;
-  outline: 0;
   background: none;
 }
-
-.field input {
-  color: var(--color-text-muted);
+:root .option__input:focus-visible {
+  outline: none;
 }
-
-.option-remove {
+.option__input::placeholder {
+  color: var(--color-placeholder);
+  opacity: 1;
+}
+.tiptap .option:focus-within {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset-inside);
+}
+.tiptap .option__remove {
   opacity: 0;
 }
-
-.option:hover .option-remove,
-.option:focus-within .option-remove,
-.option-remove:focus-visible {
+.tiptap .option:is(:hover, :focus-within) .option__remove {
   opacity: 1;
 }
 
-.option-add {
-  border-style: dashed;
-  background: none;
-  color: var(--color-text-muted);
-  cursor: pointer;
+.block--question.is-picked {
+  border-radius: var(--radius-m);
+  outline: var(--focus-ring);
+  outline-offset: var(--space-2);
 }
-
-/* Controls */
-.block-handle {
-  position: absolute;
-  left: 8px;
-  display: flex;
-  height: 28px;
+.tiptap hr.ProseMirror-selectednode {
+  outline: var(--focus-ring);
 }
-
-.icon-button {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius);
-  background: none;
-  color: var(--color-text-muted);
-  cursor: pointer;
+.is-dragging .ProseMirror-selectednode {
+  opacity: 0.35;
 }
-
-.icon-button:hover,
-.icon-button[aria-expanded="true"] {
-  background: var(--color-surface-hover);
-  color: var(--color-text);
+.is-dragging .is-picked {
+  outline: none;
 }
-
-.icon-button[aria-pressed="true"] {
-  background: var(--color-accent-soft);
-  color: var(--color-accent);
+.drop-cursor {
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
 }
-
-.block-grip {
-  cursor: grab;
+.drag-chip.drag-image {
+  position: fixed;
+  top: -200px;
+  right: auto;
+  bottom: auto;
+  left: -2000px;
+  transform: none;
 }
 
 .write-at-end {
-  height: 48px;
+  height: var(--space-7);
+  margin-bottom: calc(-1 * var(--space-5));
   cursor: text;
 }
-
-/* Menus */
-.popover {
-  position: fixed;
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
-  min-width: 240px;
-  overflow: auto;
-  border-radius: var(--radius);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-menu);
+.menu__search {
+  min-height: var(--control-height);
+  padding: 0 var(--space-3);
 }
-
-.menu {
-  padding: 6px;
-  overflow: auto;
-}
-
-.menu-group {
-  padding: 8px 10px 4px;
-  color: var(--color-text-muted);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.menu-item {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 36px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  text-align: left;
-  cursor: pointer;
-}
-
-.menu-item[aria-selected="true"],
-.menu-item:not([role="option"]):hover {
-  background: var(--color-surface-hover);
-}
-
-.menu-item.is-danger {
-  color: var(--color-danger);
-}
-
-.menu-search {
-  flex-shrink: 0;
-  margin: 8px 8px 0;
-  padding: 8px 10px;
-  border: 1px solid var(--color-border);
-  border-radius: 4px;
-}
-
-.menu-empty {
-  margin: 0;
-  padding: 16px;
-  color: var(--color-text-muted);
-}
-
-.switch {
-  position: relative;
-  width: 32px;
-  height: 18px;
+.menu__switch {
   margin-left: auto;
-  border-radius: 9px;
-  background: var(--color-text-muted);
 }
-
-.switch::after {
-  content: "";
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--color-surface);
+.menu--handle > [role="menu"] {
+  position: relative;
 }
-
-[aria-checked="true"] > .switch {
-  background: var(--color-accent);
-}
-
-[aria-checked="true"] > .switch::after {
-  left: 16px;
-}
-
-.text-toolbar {
-  flex-direction: row;
-  align-items: center;
-  min-width: 0;
-  padding: 4px;
-  gap: 2px;
-}
-
-.text-toolbar form {
+.toolbar__link {
   display: flex;
-  gap: 4px;
+  align-items: center;
+  gap: var(--space-1);
 }
-
-.text-toolbar input {
+.toolbar__link .field {
   width: 240px;
-  padding: 4px 8px;
-  border: 1px solid var(--color-border);
-  border-radius: 4px;
+  min-height: var(--control-height);
+  padding: 0 var(--space-3);
 }
 
-.text-toolbar input[aria-invalid="true"] {
-  border-color: var(--color-danger);
-}
-
-.text-button {
-  border: 0;
-  background: none;
-  color: var(--color-accent);
-  font-weight: 600;
-  cursor: pointer;
+@media (max-width: 860px) {
+  .page--editor {
+    padding-right: var(--space-4);
+    padding-left: var(--gutter);
+  }
+  .editor-frame {
+    margin-right: calc(-1 * var(--space-4));
+  }
+  .editor-frame .tiptap {
+    padding-right: var(--space-4);
+  }
+  .menu--handle .menu--sub {
+    position: static;
+    width: auto;
+    max-height: 200px;
+    overflow: auto;
+    box-shadow: none;
+  }
 }

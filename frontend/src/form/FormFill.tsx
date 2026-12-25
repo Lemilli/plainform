@@ -1,9 +1,9 @@
-import { ArrowRight } from "lucide-react";
+import { Check, CircleAlert, LoaderCircle } from "lucide-react";
 import { createElement, type FormEvent, Fragment, type ReactNode, useRef, useState } from "react";
 import { ApiError } from "../api/client";
 import type { Answers, Block, FormDoc, Inline, QuestionAttrs } from "../api/types";
+import { ErrorText } from "../ui/ErrorText";
 import { questionsIn, readAnswers, type Values } from "./answers";
-import "./form.css";
 
 type Props = {
   title: string;
@@ -26,7 +26,7 @@ export function FormFill({ title, doc, onSubmit }: Props) {
     if (!first) return;
     const input = form.current?.querySelector<HTMLElement>(`[data-question-id="${first.id}"] :is(input, textarea)`);
     input?.focus({ preventScroll: true });
-    input?.closest(".question")?.scrollIntoView({ block: "center" });
+    input?.closest(".block")?.scrollIntoView({ block: "center" });
   };
 
   const submit = async (event: FormEvent) => {
@@ -52,37 +52,51 @@ export function FormFill({ title, doc, onSubmit }: Props) {
     setErrors(({ [id]: _, ...rest }) => rest);
   };
 
+  const send = (label: string) => (
+    <button type="submit" className="btn btn--large btn--primary" disabled={sending} aria-busy={sending}>
+      {sending && <LoaderCircle className="icon icon--spin" aria-hidden />}
+      {sending ? "Submitting" : label}
+    </button>
+  );
+
   return (
-    <form className="form-page" onSubmit={submit} noValidate ref={form}>
-      {title && <h1 className="form-title">{title}</h1>}
-      <div className="doc">
-        {withoutTrailingSpace(doc.content).map((block, index) =>
-          block.type === "question" ? (
-            <Question
-              key={block.attrs.id}
-              question={block.attrs}
-              title={block.content?.map((part) => part.text).join("") ?? ""}
-              value={values[block.attrs.id]}
-              error={errors[block.attrs.id]}
-              onChange={(value) => change(block.attrs.id, value)}
-            />
-          ) : (
-            <TextBlock key={index} block={block} />
-          ),
-        )}
-      </div>
-      <div className="trap" aria-hidden>
+    <form className="page" onSubmit={submit} noValidate ref={form}>
+      {title && <h1 className="page__title">{title}</h1>}
+      {withoutTrailingSpace(doc.content).map((block, index) =>
+        block.type === "question" ? (
+          <Question
+            key={block.attrs.id}
+            question={block.attrs}
+            title={block.content?.map((part) => part.text).join("") ?? ""}
+            value={values[block.attrs.id]}
+            error={errors[block.attrs.id]}
+            onChange={(value) => change(block.attrs.id, value)}
+          />
+        ) : (
+          <TextBlock key={index} block={block} />
+        ),
+      )}
+      <div className="visually-hidden" aria-hidden>
         <input ref={trap} name="leave-this-empty" tabIndex={-1} autoComplete="off" />
       </div>
-      {failure && (
-        <p className="form-error" role="alert">
-          {failure}
-        </p>
+      {failure ? (
+        <>
+          <div className="block block--submit">
+            <div className="notice notice--error notice--stack" role="alert">
+              <CircleAlert className="icon" aria-hidden />
+              <p className="notice__text">{failure} Your answers are still here.</p>
+            </div>
+          </div>
+          <div className="block block--send">{send("Submit again")}</div>
+        </>
+      ) : (
+        <div className="block block--submit">{send("Submit")}</div>
       )}
-      <button type="submit" className="submit-button" disabled={sending}>
-        {sending ? "Submitting…" : "Submit"}
-        <ArrowRight size={18} aria-hidden />
-      </button>
+      <p className="page__made">
+        <a href="/" target="_blank" rel="noreferrer">
+          Made with <span className="wordmark wordmark--small">Plainform</span>
+        </a>
+      </p>
     </form>
   );
 }
@@ -94,12 +108,24 @@ function withoutTrailingSpace(blocks: Block[]) {
 }
 
 function TextBlock({ block }: { block: Exclude<Block, { type: "question" }> }) {
-  if (block.type === "horizontalRule") return <hr />;
+  if (block.type === "horizontalRule") {
+    return (
+      <div className="block block--divider">
+        <hr className="divider" />
+      </div>
+    );
+  }
   const content = block.content?.length ? block.content.map((part, i) => <InlineText key={i} part={part} />) : <br />;
-  // The form title is the only h1 on the page.
-  return block.type === "heading"
-    ? createElement(`h${block.attrs.level + 1}`, { className: `heading-${block.attrs.level}` }, content)
-    : createElement("p", null, content);
+  return block.type === "heading" ? (
+    <div className="block block--heading">
+      {/* The form title is the only h1 on the page. */}
+      {createElement(`h${block.attrs.level + 1}`, { className: `heading-${block.attrs.level}` }, content)}
+    </div>
+  ) : (
+    <div className="block block--text">
+      <p className="text">{content}</p>
+    </div>
+  );
 }
 
 function InlineText({ part }: { part: Inline }) {
@@ -137,52 +163,55 @@ type QuestionProps = {
 function Question({ question, title, value, error, onChange }: QuestionProps) {
   const { id, kind, required, placeholder, options } = question;
   const errorId = `${id}-error`;
-  const heading = (
+  const describedBy = error ? errorId : undefined;
+  const head = (
     <>
-      {title}
-      {required && (
-        <span className="required-mark" aria-hidden>
-          *
-        </span>
-      )}
+      <span className="question__title">{title}</span>
+      {required && <span className="question__required">Required</span>}
     </>
   );
-  const wrapper = { className: `question ${error ? "is-invalid" : ""}`, "data-question-id": id };
-  const described = { "aria-invalid": Boolean(error), "aria-describedby": error ? errorId : undefined };
-  const message = error && (
-    <p className="field-error" id={errorId}>
-      {error}
-    </p>
-  );
+  const block = { className: "block block--question", "data-question-id": id };
+  const message = error && <ErrorText id={errorId}>{error}</ErrorText>;
 
   if (kind === "single_choice" || kind === "checkboxes") {
     const selected = Array.isArray(value) ? value : value ? [value] : [];
     const single = kind === "single_choice";
     return (
-      <fieldset {...wrapper} aria-describedby={described["aria-describedby"]}>
-        <legend className="question-title">{heading}</legend>
-        <div className="options">
-          {options.map((option) => (
-            <label className="option" key={option.id}>
-              <input
-                type={single ? "radio" : "checkbox"}
-                name={id}
-                checked={selected.includes(option.id)}
-                aria-invalid={described["aria-invalid"]}
-                onChange={(event) => {
-                  if (single) onChange(option.id);
-                  else if (event.target.checked) onChange([...selected, option.id]);
-                  else onChange(selected.filter((other) => other !== option.id));
-                }}
-                // An optional choice can be taken back.
-                onClick={() => single && !required && selected.includes(option.id) && onChange("")}
-              />
-              {option.label}
-            </label>
-          ))}
+      <div {...block}>
+        <div className="question__head" id={`${id}-title`}>
+          {head}
+        </div>
+        <div
+          className="options"
+          role={single ? "radiogroup" : "group"}
+          aria-labelledby={`${id}-title`}
+          aria-describedby={describedBy}
+          aria-invalid={Boolean(error)}
+        >
+          {options.map((option) => {
+            const checked = selected.includes(option.id);
+            return (
+              <label className={`option ${checked ? "is-selected" : ""}`} key={option.id}>
+                <input
+                  type={single ? "radio" : "checkbox"}
+                  name={id}
+                  checked={checked}
+                  onChange={(event) => {
+                    if (single) onChange(option.id);
+                    else if (event.target.checked) onChange([...selected, option.id]);
+                    else onChange(selected.filter((other) => other !== option.id));
+                  }}
+                  // An optional choice can be taken back.
+                  onClick={() => single && !required && checked && onChange("")}
+                />
+                {!single && <Check className="option__tick" strokeWidth={3} aria-hidden />}
+                <span className="option__label">{option.label}</span>
+              </label>
+            );
+          })}
         </div>
         {message}
-      </fieldset>
+      </div>
     );
   }
 
@@ -192,25 +221,25 @@ function Question({ question, title, value, error, onChange }: QuestionProps) {
     required,
     value: typeof value === "string" ? value : "",
     onChange: (event: { target: { value: string } }) => onChange(event.target.value),
-    ...described,
+    "aria-invalid": Boolean(error),
+    "aria-describedby": describedBy,
   };
   return (
-    <div {...wrapper}>
-      <label className="question-title" htmlFor={id}>
-        {heading}
+    <div {...block}>
+      <label className="question__head" htmlFor={id}>
+        {head}
       </label>
-      <div className={`field ${kind === "long_text" ? "field-long" : ""}`}>
-        {kind === "long_text" ? (
-          <textarea {...input} rows={4} />
-        ) : (
-          <input
-            {...input}
-            type={kind === "email" ? "email" : kind === "date" ? "date" : "text"}
-            inputMode={kind === "number" ? "decimal" : undefined}
-            autoComplete={kind === "email" ? "email" : undefined}
-          />
-        )}
-      </div>
+      {kind === "long_text" ? (
+        <textarea {...input} className="field field--long" rows={4} />
+      ) : (
+        <input
+          {...input}
+          className={`field ${kind === "number" || kind === "date" ? "field--short" : ""}`}
+          type={kind === "email" ? "email" : kind === "date" ? "date" : "text"}
+          inputMode={kind === "number" ? "decimal" : undefined}
+          autoComplete={kind === "email" ? "email" : undefined}
+        />
+      )}
       {message}
     </div>
   );

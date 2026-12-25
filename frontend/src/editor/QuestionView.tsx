@@ -1,7 +1,8 @@
 import { NodeViewContent, type NodeViewProps, NodeViewWrapper } from "@tiptap/react";
 import { Calendar, Plus, X } from "lucide-react";
 import { type ClipboardEvent, createContext, type KeyboardEvent, useContext, useEffect, useRef } from "react";
-import type { ChoiceOption, QuestionAttrs } from "../api/types";
+import type { ChoiceOption, QuestionAttrs, QuestionKind } from "../api/types";
+import { ErrorText } from "../ui/ErrorText";
 import { BlockInput } from "./BlockInput";
 import { continueBelow, focusBlock, newOption } from "./blocks";
 import { hasOptions, hasPlaceholder, MENU_ITEMS } from "./kinds";
@@ -13,7 +14,6 @@ export function QuestionView({ node, editor, getPos, updateAttributes, selected 
   const question = node.attrs as QuestionAttrs;
   const error = useContext(QuestionErrors)[question.id];
   const item = MENU_ITEMS.find((i) => i.id === question.kind)!;
-  const Icon = item.icon;
 
   const undoKeys = (event: KeyboardEvent) => {
     if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "z") return;
@@ -34,21 +34,22 @@ export function QuestionView({ node, editor, getPos, updateAttributes, selected 
 
   return (
     <NodeViewWrapper
-      className={`question ${selected ? "is-selected" : ""} ${error ? "has-error" : ""}`}
+      className={`block block--question ${selected ? "is-picked" : ""} ${error ? "has-problem" : ""}`}
+      data-question-id={question.id}
       onKeyDown={undoKeys}
     >
-      <div className={`question-title ${node.content.size === 0 ? "is-empty" : ""}`}>
-        <NodeViewContent data-question-title="" />
+      <div className="question__head">
+        <NodeViewContent className={`question__title ${node.content.size === 0 ? "is-blank" : ""}`} />
         <button
           type="button"
+          role="switch"
           contentEditable={false}
-          className="required-toggle"
-          aria-pressed={question.required}
-          aria-label="Required"
-          title={question.required ? "Required. Click to make optional." : "Optional. Click to make required."}
+          className="question__required switch switch--small"
+          aria-checked={question.required}
           onClick={() => updateAttributes({ required: !question.required })}
         >
-          *
+          <span className="switch__track" />
+          Required
         </button>
       </div>
 
@@ -65,37 +66,34 @@ export function QuestionView({ node, editor, getPos, updateAttributes, selected 
           />
         )}
         {hasPlaceholder(question.kind) && (
-          <div className={`field ${question.kind === "long_text" ? "field-long" : ""}`}>
-            <BlockInput
-              value={question.placeholder}
-              maxLength={200}
-              aria-label={`${item.label}: placeholder text`}
-              title="Type to set the placeholder"
-              onValue={(placeholder) => updateAttributes({ placeholder })}
-              onKeyDown={(event) => {
-                if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
-                event.preventDefault();
-                leave();
-              }}
-            />
-            <Icon size={16} aria-hidden />
-          </div>
+          <BlockInput
+            className={`field field--placeholder ${FIELD_CLASS[question.kind] ?? ""}`}
+            multiline={question.kind === "long_text"}
+            value={question.placeholder}
+            maxLength={200}
+            placeholder="Type a placeholder"
+            aria-label={`${item.label}: placeholder text`}
+            onValue={(placeholder) => updateAttributes({ placeholder })}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              leave();
+            }}
+          />
         )}
         {question.kind === "date" && (
-          <div className="field field-date">
-            <span>Pick a date</span>
-            <Calendar size={16} aria-hidden />
+          <div className="field field--short field--date">
+            dd/mm/yyyy
+            <Calendar className="icon" aria-hidden />
           </div>
         )}
-        {error && (
-          <p className="field-error" role="alert">
-            {error}
-          </p>
-        )}
+        {error && <ErrorText>{error}</ErrorText>}
       </div>
     </NodeViewWrapper>
   );
 }
+
+const FIELD_CLASS: Partial<Record<QuestionKind, string>> = { long_text: "field--long", number: "field--short" };
 
 type OptionsProps = {
   question: QuestionAttrs;
@@ -168,8 +166,9 @@ function Options({ question, onChange, onLeave, onTitle }: OptionsProps) {
     <div className="options" ref={list}>
       {options.map((option, index) => (
         <div className="option" key={option.id}>
-          <span className={`option-mark ${kind === "checkboxes" ? "is-square" : ""}`} aria-hidden />
+          <input type={kind === "checkboxes" ? "checkbox" : "radio"} tabIndex={-1} disabled aria-hidden />
           <BlockInput
+            className="option__input"
             data-option={option.id}
             value={option.label}
             maxLength={200}
@@ -182,17 +181,17 @@ function Options({ question, onChange, onLeave, onTitle }: OptionsProps) {
           {options.length > 1 && (
             <button
               type="button"
-              className="icon-button option-remove"
+              className="icon-btn icon-btn--small option__remove"
               aria-label={`Remove option ${index + 1}`}
               onClick={() => remove(index)}
             >
-              <X size={14} aria-hidden />
+              <X className="icon icon--small" aria-hidden />
             </button>
           )}
         </div>
       ))}
       <button type="button" className="option-add" onClick={() => addAfter(options.length - 1)}>
-        <Plus size={16} aria-hidden />
+        <Plus className="icon" aria-hidden />
         Add option
       </button>
     </div>

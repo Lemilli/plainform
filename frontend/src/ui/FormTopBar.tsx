@@ -1,0 +1,29 @@
+import { ArrowLeft } from "lucide-react";
+import type { ReactNode } from "react";
+import { Link } from "react-router";
+
+type Props = { id: string; title: string; responses: number; tab: "edit" | "responses"; children?: ReactNode };
+
+export function FormTopBar({ id, title, responses, tab, children }: Props) {
+  return (
+    <header className="topbar topbar--form topbar--sticky">
+      <div className="topbar__side">
+        <Link className="btn btn--quiet" to="/">
+          <ArrowLeft className="icon" aria-hidden />
+          My forms
+        </Link>
+        <span className={`topbar__title ${title ? "" : "topbar__title--empty"}`}>{title || "Untitled"}</span>
+      </div>
+      <nav className="tabs" aria-label="Form">
+        <Link className="tab" to={`/forms/${id}/edit`} aria-current={tab === "edit" ? "page" : undefined}>
+          Edit
+        </Link>
+        <Link className="tab" to={`/forms/${id}/responses`} aria-current={tab === "responses" ? "page" : undefined}>
+          Responses
+          {responses > 0 && <span className="tab__count">{responses}</span>}
+        </Link>
+      </nav>
+      <div className="topbar__side topbar__side--end">{children}</div>
+    </header>
+  );
+}

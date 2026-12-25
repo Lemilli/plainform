@@ -24,7 +24,7 @@ export function createExtensions(slash?: SlashStore): Extensions {
     }),
     Placeholder.configure({
       placeholder: ({ node }) =>
-        node.type.name === "heading" ? "Heading" : node.type.name === "paragraph" ? "Type / to add a question" : "",
+        node.type.name === "heading" ? "Heading" : node.type.name === "paragraph" ? "Type / to add a question, or start writing" : "",
     }),
     Question,
     QuestionIds,
