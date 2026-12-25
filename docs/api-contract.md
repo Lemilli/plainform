@@ -37,10 +37,14 @@ type Mark =
 
 type QuestionAttrs = {
   id: string; // UUID, never changes, new on duplicate or paste
-  kind: "short_text" | "long_text" | "single_choice" | "checkboxes" | "number" | "email" | "date";
+  kind:
+    | "short_text" | "long_text" | "single_choice" | "checkboxes" | "dropdown"
+    | "number" | "email" | "date" | "rating" | "scale";
   required: boolean; // true for new questions
-  placeholder: string; // "" for choices and date
-  options: { id: string; label: string }[]; // [] unless single_choice or checkboxes
+  placeholder: string; // "" for choices, date, rating and scale
+  options: { id: string; label: string }[]; // [] unless single_choice, checkboxes or dropdown
+  low_label?: string; // only for scale: what 0 means, up to 60 characters
+  high_label?: string; // only for scale: what 10 means, up to 60 characters
 };
 ```
 
@@ -48,6 +52,24 @@ The server drops unknown attributes and rejects unknown block or mark types.
 The public page renders this JSON with React components, never as raw HTML.
 
 **Limits:** title 200 characters, document 256 KB, 100 questions, 50 options per question.
+
+The server stores `low_label` and `high_label` only for `scale`, and drops them for every other kind.
+
+## Design
+
+How a published form looks. The values are names, never raw CSS. The interface defines the actual colours and fonts.
+
+```ts
+type Design = {
+  accent: "green" | "blue" | "violet" | "rose" | "orange" | "ink";
+  background: "white" | "sand" | "mint" | "sky" | "blush" | "night";
+  font: "plain" | "serif" | "rounded" | "mono";
+  layout: "page" | "steps"; // all questions on one page, or one question at a time
+};
+// Default: { accent: "green", background: "white", font: "plain", layout: "page" }
+```
+
+The design belongs to the draft: it is saved with a revision, counts as an unpublished change, and is frozen with each version. Anything else than these four keys with these values returns `422 invalid_design`.
 
 ## Answers
 
@@ -60,7 +82,9 @@ Keyed by question id. Unanswered questions are left out.
 | `email` | string | valid email |
 | `number` | number | finite |
 | `date` | string | `YYYY-MM-DD` |
-| `single_choice` | option id | must exist in that version |
+| `rating` | whole number | 1 to 5 |
+| `scale` | whole number | 0 to 10 |
+| `single_choice`, `dropdown` | option id | must exist in that version |
 | `checkboxes` | list of option ids | must exist, no repeats |
 
 Text that is only spaces counts as empty.
@@ -91,6 +115,7 @@ type FormSummary = {
 
 type FormDetail = FormSummary & {
   draft_doc: FormDoc;
+  design: Design;
   revision: number;
   has_unpublished_changes: boolean;
   published_at: string | null;
@@ -100,9 +125,9 @@ type FormDetail = FormSummary & {
 | Request | Body | Success | Errors |
 |---|---|---|---|
 | `GET /forms` | | `200 { items: FormSummary[] }`, last edited first | |
-| `POST /forms` | | `201 FormDetail` | |
+| `POST /forms` | `{ title?, draft_doc?, design? }`, used by templates | `201 FormDetail` | `422 invalid_document`, `422 invalid_design` |
 | `GET /forms/:id` | | `200 FormDetail` | `404` |
-| `PATCH /forms/:id` | `{ revision, title?, draft_doc? }` | `200 { revision, updated_at, has_unpublished_changes }` | `409 stale_revision`, `422 invalid_document` |
+| `PATCH /forms/:id` | `{ revision, title?, draft_doc?, design? }` | `200 { revision, updated_at, has_unpublished_changes }` | `409 stale_revision`, `422 invalid_document`, `422 invalid_design` |
 | `DELETE /forms/:id` | | `204`, also deletes its responses | `404` |
 | `POST /forms/:id/publish` | `{ revision }` | `200 FormDetail` | `409 stale_revision`, `422 invalid_form` |
 | `POST /forms/:id/availability` | `{ is_open: boolean }` | `200 FormDetail` | `409 not_published` |
@@ -119,8 +144,8 @@ These endpoints ignore the session, so a logged-in owner is treated like any res
 
 **`GET /public/forms/:public_id`**
 
-- `200 { status: "open", version_id, title, doc }`
-- `200 { status: "closed", title }`
+- `200 { status: "open", version_id, title, doc, design }`
+- `200 { status: "closed", title, design }`
 - `404` if missing, deleted or never published
 
 **`POST /public/forms/:public_id/submissions`**
@@ -151,6 +176,30 @@ type ResponsesPage = {
 - Choice answers arrive as labels, as they read in the version that was answered.
 - Columns follow the current published order. Questions that were removed but have a place in older versions come last with `removed: true`.
 
+**`GET /forms/:id/summary`**
+
+```ts
+type Summary = {
+  total: number; // all responses
+  questions: SummaryQuestion[]; // same order and "removed" rule as the columns above
+};
+type SummaryQuestion = {
+  question_id: string;
+  title: string;
+  kind: string;
+  removed: boolean;
+  answered: number; // answers counted here
+} & (
+  | { type: "choices"; options: { label: string; count: number }[] } // single_choice, checkboxes, dropdown
+  | { type: "steps"; average: number | null; counts: { value: number; count: number }[] } // rating 1-5, scale 0-10, every value listed
+  | { type: "number"; average: number | null; min: number | null; max: number | null }
+  | { type: "recent"; answers: string[] } // text, email and date: the 5 newest
+);
+```
+
+- `title`, `kind` and option labels come from the newest version that has the question. Options that exist only in older versions follow, if anyone chose them.
+- If a question changed kind, only answers that fit its newest `type` are counted.
+
 **`DELETE /forms/:id/responses/:response_id`** returns `204`.
 
 **`GET /forms/:id/responses.csv`** downloads every response in UTF-8, with the same columns. Text cells that could run as spreadsheet formulas are escaped.
@@ -160,8 +209,8 @@ type ResponsesPage = {
 | Table | Fields |
 |---|---|
 | `User` | id, email (unique, case-insensitive), password hash |
-| `Form` | id, owner, title, draft_doc, revision, public_id (random, unique), current_version (nullable), is_open, created_at, updated_at |
-| `FormVersion` | id, form, number, title, doc, questions, published_at. Unique on form + number. Never edited. |
+| `Form` | id, owner, title, draft_doc, design, revision, public_id (random, unique), current_version (nullable), is_open, created_at, updated_at |
+| `FormVersion` | id, form, number, title, doc, design, questions, published_at. Unique on form + number. Never edited. |
 | `Submission` | id, form, version, token, answers, submitted_at. Unique on form + token. |
 
 ## Frontend pages

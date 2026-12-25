@@ -1,4 +1,4 @@
-import type { Answers, ApiErrorBody, FormDetail, FormDoc, FormSummary, PublicForm, ResponsesPage, SaveResult, User } from "./types";
+import type { Answers, ApiErrorBody, Design, FormDetail, FormDoc, FormSummary, PublicForm, ResponsesPage, SaveResult, Summary, User } from "./types";
 
 export class ApiError extends Error {
   status: number;
@@ -43,9 +43,10 @@ export const api = {
   logout: () => request<void>("POST", "/auth/logout"),
 
   listForms: () => request<{ items: FormSummary[] }>("GET", "/forms"),
-  createForm: () => request<FormDetail>("POST", "/forms"),
+  createForm: (start?: { title: string; draft_doc: FormDoc; design: Design }) =>
+    request<FormDetail>("POST", "/forms", start),
   getForm: (id: string) => request<FormDetail>("GET", `/forms/${id}`),
-  saveForm: (id: string, patch: { revision: number; title?: string; draft_doc?: FormDoc }) =>
+  saveForm: (id: string, patch: { revision: number; title?: string; draft_doc?: FormDoc; design?: Design }) =>
     request<SaveResult>("PATCH", `/forms/${id}`, patch),
   deleteForm: (id: string) => request<void>("DELETE", `/forms/${id}`),
   publishForm: (id: string, revision: number) => request<FormDetail>("POST", `/forms/${id}/publish`, { revision }),
@@ -54,6 +55,7 @@ export const api = {
 
   listResponses: (id: string, page: number) => request<ResponsesPage>("GET", `/forms/${id}/responses?page=${page}`),
   deleteResponse: (id: string, responseId: string) => request<void>("DELETE", `/forms/${id}/responses/${responseId}`),
+  getSummary: (id: string) => request<Summary>("GET", `/forms/${id}/summary`),
   csvUrl: (id: string) => `/api/forms/${id}/responses.csv`,
 
   getPublicForm: (publicId: string) => request<PublicForm>("GET", `/public/forms/${publicId}`),

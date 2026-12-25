@@ -11,9 +11,12 @@ export type QuestionKind =
   | "long_text"
   | "single_choice"
   | "checkboxes"
+  | "dropdown"
   | "number"
   | "email"
-  | "date";
+  | "date"
+  | "rating"
+  | "scale";
 
 export type ChoiceOption = { id: string; label: string };
 
@@ -23,6 +26,9 @@ export type QuestionAttrs = {
   required: boolean;
   placeholder: string;
   options: ChoiceOption[];
+  /** Only for scale: what 0 and 10 mean. */
+  low_label?: string;
+  high_label?: string;
 };
 
 export type Block =
@@ -32,6 +38,13 @@ export type Block =
   | { type: "question"; attrs: QuestionAttrs; content?: PlainText[] };
 
 export type FormDoc = { type: "doc"; content: Block[] };
+
+export type Design = {
+  accent: "green" | "blue" | "violet" | "rose" | "orange" | "ink";
+  background: "white" | "sand" | "mint" | "sky" | "blush" | "night";
+  font: "plain" | "serif" | "rounded" | "mono";
+  layout: "page" | "steps";
+};
 
 export type User = { id: string; email: string };
 
@@ -48,6 +61,7 @@ export type FormSummary = {
 
 export type FormDetail = FormSummary & {
   draft_doc: FormDoc;
+  design: Design;
   revision: number;
   has_unpublished_changes: boolean;
   published_at: string | null;
@@ -56,8 +70,8 @@ export type FormDetail = FormSummary & {
 export type SaveResult = Pick<FormDetail, "revision" | "updated_at" | "has_unpublished_changes">;
 
 export type PublicForm =
-  | { status: "open"; version_id: string; title: string; doc: FormDoc }
-  | { status: "closed"; title: string };
+  | { status: "open"; version_id: string; title: string; doc: FormDoc; design: Design }
+  | { status: "closed"; title: string; design: Design };
 
 export type AnswerValue = string | number | string[];
 export type Answers = Record<string, AnswerValue>;
@@ -69,5 +83,20 @@ export type ResponsesPage = {
   page: number;
   page_size: number;
 };
+
+export type SummaryQuestion = {
+  question_id: string;
+  title: string;
+  kind: QuestionKind;
+  removed: boolean;
+  answered: number;
+} & (
+  | { type: "choices"; options: { label: string; count: number }[] }
+  | { type: "steps"; average: number | null; counts: { value: number; count: number }[] }
+  | { type: "number"; average: number | null; min: number | null; max: number | null }
+  | { type: "recent"; answers: string[] }
+);
+
+export type Summary = { total: number; questions: SummaryQuestion[] };
 
 export type ApiErrorBody = { code: string; message: string; errors?: Record<string, string> };

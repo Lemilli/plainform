@@ -20,7 +20,7 @@ export function FormsPage() {
   const [deleting, setDeleting] = useState<FormSummary | null>(null);
 
   const create = useMutation({
-    mutationFn: api.createForm,
+    mutationFn: () => api.createForm(),
     onSuccess: (form) => navigate(`/forms/${form.id}/edit`),
   });
   const remove = useMutation({
