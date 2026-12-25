@@ -116,3 +116,12 @@ textarea {
 .forms-page li a {
   margin-right: auto;
 }
+
+[hidden] {
+  display: none !important;
+}
+a.button-quiet {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}

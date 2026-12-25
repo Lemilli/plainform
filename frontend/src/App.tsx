@@ -3,6 +3,7 @@ import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation } fr
 import { ApiError, api } from "./api/client";
 import { AuthPage } from "./pages/AuthPage";
 import { FormsPage } from "./pages/FormsPage";
+import { PublicFormPage } from "./pages/PublicFormPage";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -24,6 +25,7 @@ function RequireUser() {
 }
 
 const router = createBrowserRouter([
+  { path: "/f/:publicId", element: <PublicFormPage /> },
   { path: "/login", element: <AuthPage key="login" mode="login" /> },
   { path: "/signup", element: <AuthPage key="signup" mode="signup" /> },
   {

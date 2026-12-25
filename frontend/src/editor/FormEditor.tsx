@@ -8,6 +8,7 @@ import { createExtensions } from "./extensions";
 import { QuestionErrors } from "./QuestionView";
 import { SlashMenu, SlashStore } from "./SlashMenu";
 import { TextToolbar } from "./TextToolbar";
+import "../form/form.css";
 import "./editor.css";
 
 type Props = {
@@ -30,7 +31,7 @@ export function FormEditor({ title: initialTitle, doc, errors = NO_ERRORS, onTit
   const editor = useEditor({
     extensions,
     content: doc.content.length ? doc : EMPTY,
-    editorProps: { attributes: { "aria-label": "Form content", role: "textbox", "aria-multiline": "true" } },
+    editorProps: { attributes: { class: "doc", "aria-label": "Form content", role: "textbox", "aria-multiline": "true" } },
     onUpdate: ({ editor }) => onDocChange(editor.getJSON() as FormDoc),
   });
 

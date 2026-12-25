@@ -1,4 +1,4 @@
-import type { ApiErrorBody, FormDetail, FormDoc, FormSummary, SaveResult, User } from "./types";
+import type { Answers, ApiErrorBody, FormDetail, FormDoc, FormSummary, PublicForm, SaveResult, User } from "./types";
 
 export class ApiError extends Error {
   status: number;
@@ -50,4 +50,8 @@ export const api = {
   publishForm: (id: string, revision: number) => request<FormDetail>("POST", `/forms/${id}/publish`, { revision }),
   setAvailability: (id: string, is_open: boolean) =>
     request<FormDetail>("POST", `/forms/${id}/availability`, { is_open }),
+
+  getPublicForm: (publicId: string) => request<PublicForm>("GET", `/public/forms/${publicId}`),
+  submitForm: (publicId: string, body: { version_id: string; token: string; answers: Answers; website: string }) =>
+    request<{ ok: true }>("POST", `/public/forms/${publicId}/submissions`, body),
 };
