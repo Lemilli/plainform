@@ -25,6 +25,9 @@ services:
           property: connectionString
       - key: BEHIND_PROXY
         value: "1"
+      # X-Forwarded-For arrives as: visitor, Cloudflare, Render's own proxy.
+      - key: PROXY_COUNT
+        value: "3"
       - key: DEMO_EMAIL
         value: demo@plainform.test
       - key: DEMO_PASSWORD
