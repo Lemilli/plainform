@@ -10,7 +10,7 @@ export function FormTopBar({ id, title, responses, tab, children }: Props) {
       <div className="topbar__side">
         <Link className="btn btn--quiet" to="/">
           <ArrowLeft className="icon" aria-hidden />
-          My forms
+          <span className="btn__label btn__label--wide">My forms</span>
         </Link>
         <span className={`topbar__title ${title ? "" : "topbar__title--empty"}`}>{title || "Untitled"}</span>
       </div>

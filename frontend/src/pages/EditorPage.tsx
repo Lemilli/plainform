@@ -253,7 +253,7 @@ function SaveState({ status, onRetry }: { status: SaveStatus; onRetry: () => voi
     return (
       <span className="save save--failed" role="status">
         <CircleAlert className="icon icon--small" aria-hidden />
-        Couldn't save
+        <span className="btn__label btn__label--wide">Couldn't save</span>
         <button type="button" className="text-btn" onClick={onRetry}>
           Retry
         </button>

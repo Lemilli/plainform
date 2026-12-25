@@ -213,6 +213,13 @@ function SearchList({ onSelect }: { onSelect: (item: MenuItem) => void }) {
   );
 }
 
+/** Moves the side menu up when the window is too short to show all of it. */
+function keepOnScreen(menu: HTMLDivElement | null) {
+  if (!menu) return;
+  const below = menu.getBoundingClientRect().bottom - (window.innerHeight - 8);
+  if (below > 0) menu.style.transform = `translateY(${-below}px)`;
+}
+
 type BlockMenuProps = {
   question: QuestionAttrs | null;
   currentItem: MenuItem | undefined;
@@ -268,7 +275,7 @@ function BlockMenu({ question, currentItem, onRequired, onTurnInto, onDuplicate,
         </button>
       )}
       {choosing && (
-        <div className="menu menu--sub" role="menu" aria-label="Turn into">
+        <div className="menu menu--sub" role="menu" aria-label="Turn into" ref={keepOnScreen}>
           {MENU_ITEMS.filter((item) => item.id !== "divider").map((item) => (
             <button
               key={item.id}

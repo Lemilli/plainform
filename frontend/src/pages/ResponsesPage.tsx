@@ -6,12 +6,17 @@ import { ApiError, api } from "../api/client";
 import type { AnswerValue, ResponsesPage as Page } from "../api/types";
 import { CopyLink } from "../ui/CopyLink";
 import { ConfirmDialog } from "../ui/Dialog";
-import { countResponses, formatDateTime } from "../ui/format";
+import { countResponses, formatDateTime, formatDay } from "../ui/format";
 import { FormTopBar } from "../ui/FormTopBar";
 import { Message } from "../ui/Message";
 import { ShareDialog } from "../ui/ShareDialog";
 
-const show = (value: AnswerValue | undefined) => (Array.isArray(value) ? value.join(", ") : String(value ?? ""));
+const show = (value: AnswerValue | undefined) => {
+  if (Array.isArray(value)) return value.join(", ");
+  // Goes by the value, not the column: a question may have been another kind when it was answered.
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) return formatDay(value);
+  return String(value ?? "");
+};
 
 export function ResponsesPage() {
   const { id = "" } = useParams();
