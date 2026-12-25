@@ -3,7 +3,7 @@ import copy
 import pytest
 
 from config.errors import ApiError
-from forms.documents import check_publishable, clean_document, list_questions
+from forms.documents import check_publishable, clean_document
 from tests.conftest import document, question
 
 
@@ -60,6 +60,7 @@ def test_documents_from_before_the_new_question_types_are_unchanged():
     sent = copy.deepcopy(old)
     for block in sent["content"]:
         block["attrs"].update(low_label="", high_label=None)
+        block["attrs"].update(image_id=None, image_alt="", show_if=None)
     assert clean_document(sent) == old
 
 
@@ -95,6 +96,88 @@ def test_steps_have_no_placeholder_or_options(kind):
     sent = copy.deepcopy(plain)
     sent["attrs"].update(placeholder="x", options=[{"id": "o1", "label": "x"}])
     assert clean_document(document(sent)) == document(plain)
+
+
+IMAGE_ID = "3f2b1c4d-0000-4000-8000-000000000099"
+CONDITION = {"question_id": "3f2b1c4d-0000-4000-8000-000000000001", "any_of": ["o1", "gone"]}
+
+
+def image(**attrs):
+    return {"type": "image", "attrs": {"image_id": IMAGE_ID, "alt": "A kiln", **attrs}}
+
+
+def test_pictures_and_conditions_are_kept():
+    doc = document(
+        {"type": "paragraph", "attrs": {"show_if": CONDITION}, "content": [text("Hello")]},
+        {"type": "heading", "attrs": {"level": 1, "show_if": CONDITION}},
+        image(),
+        image(alt="", show_if=CONDITION),
+        question(image_id=IMAGE_ID),
+        question("scale", image_id=IMAGE_ID, image_alt="x" * 300, show_if=CONDITION),
+        question(show_if={**CONDITION, "any_of": ["x"] * 50}),
+    )
+    assert clean_document(doc) == doc
+
+
+@pytest.mark.parametrize("unset", [None, ""])
+def test_unset_pictures_and_conditions_are_left_out(unset):
+    """The editor may send every attribute with every block."""
+    plain = document(
+        paragraph(text("Old")),
+        {"type": "heading", "attrs": {"level": 1}},
+        question(),
+        image(alt=""),
+    )
+    sent = copy.deepcopy(plain)
+    for block in sent["content"][:3]:
+        block.setdefault("attrs", {}).update(show_if=unset, image_id=unset, image_alt="Unused")
+    sent["content"][3]["attrs"].update(show_if=unset, alt=unset)
+    assert clean_document(sent) == plain
+
+
+def test_a_blank_description_of_a_question_picture_is_left_out():
+    plain = question(image_id=IMAGE_ID)
+    sent = copy.deepcopy(plain)
+    sent["attrs"]["image_alt"] = "  "
+    assert clean_document(document(sent)) == document(plain)
+
+
+def test_unknown_parts_of_a_condition_are_dropped():
+    sent = question(show_if={**CONDITION, "none_of": ["o2"]})
+    [saved] = clean_document(document(sent))["content"]
+    assert saved["attrs"]["show_if"] == CONDITION
+    line = {"type": "horizontalRule", "attrs": {"show_if": CONDITION}}
+    assert clean_document(document(line)) == document({"type": "horizontalRule"})
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {},
+        [],
+        False,
+        "o1",
+        {"question_id": CONDITION["question_id"]},
+        {"any_of": ["o1"]},
+        {**CONDITION, "question_id": "1"},
+        {**CONDITION, "any_of": []},
+        {**CONDITION, "any_of": "o1"},
+        {**CONDITION, "any_of": [1]},
+        {**CONDITION, "any_of": [""]},
+        {**CONDITION, "any_of": ["x" * 65]},
+        {**CONDITION, "any_of": ["x"] * 51},
+    ],
+)
+def test_malformed_conditions(bad):
+    for block in (
+        question(show_if=bad),
+        image(show_if=bad),
+        {"type": "paragraph", "attrs": {"show_if": bad}},
+        {"type": "heading", "attrs": {"level": 1, "show_if": bad}},
+    ):
+        with pytest.raises(ApiError) as error:
+            clean_document(document(block))
+        assert (error.value.status_code, error.value.code) == (422, "invalid_document")
 
 
 def test_drafts_may_be_incomplete():
@@ -151,6 +234,14 @@ def test_unknown_attributes_are_dropped():
         document(question("dropdown", labels=["A"] * 51)),
         document(question("scale", low_label="x" * 61)),
         document(question("scale", high_label=5)),
+        document(image(image_id=None)),
+        document(image(image_id="x")),
+        document(image(alt=5)),
+        document(image(alt="x" * 301)),
+        document(question(image_id="x")),
+        document(question(image_id=5)),
+        document(question(image_id=IMAGE_ID, image_alt=5)),
+        document(question(image_id=IMAGE_ID, image_alt="x" * 301)),
         document(*[question() for _ in range(101)]),
         document(paragraph(text("é" * 140_000))),
     ],
@@ -189,7 +280,7 @@ def test_limits_are_inclusive():
 
 def publish_errors(*blocks):
     with pytest.raises(ApiError) as error:
-        check_publishable(list_questions(document(*blocks)))
+        check_publishable(document(*blocks))
     assert (error.value.status_code, error.value.code) == (422, "invalid_form")
     return error.value.errors
 

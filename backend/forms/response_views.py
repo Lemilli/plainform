@@ -1,7 +1,9 @@
 from django.core.paginator import Paginator
 from django.http import StreamingHttpResponse
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.utils.http import content_disposition_header
+from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -53,6 +55,14 @@ class SummaryView(APIView):
         table = ResponseTable(form)
         submissions = newest_first(form, table).values_list("version_id", "answers")
         return Response(summarise(table, submissions.iterator(chunk_size=500)))
+
+
+class SeenView(APIView):
+    def post(self, request, form_id):
+        forms = request.user.forms.filter(id=form_id)
+        if not forms.update(responses_seen_at=timezone.now()):
+            raise NotFound
+        return Response(status=204)
 
 
 class ResponseView(APIView):

@@ -31,6 +31,8 @@ class Question:
     placeholder: str = ""
     low_label: str = ""
     high_label: str = ""
+    # (key of an earlier rating or scale, the values that show this question)
+    show_if: tuple[str, list[str]] | None = None
 
 
 @dataclass
@@ -45,6 +47,7 @@ class SampleForm:
     is_open: bool = True
     # (days ago, answers by question key); choices are written as labels
     responses: list[tuple[float, dict]] = field(default_factory=list)
+    new_responses: int = 0  # how many of the newest ones the owner has not seen yet
 
     def question_id(self, question: Question) -> str:
         return stable_id(self.key, question.key)
@@ -68,6 +71,12 @@ class SampleForm:
             for name in ("low_label", "high_label"):
                 if label := getattr(question, name):
                     attrs[name] = label
+            if question.show_if:
+                source_key, values = question.show_if
+                attrs["show_if"] = {
+                    "question_id": stable_id(self.key, source_key),
+                    "any_of": values,
+                }
             title = [{"type": "text", "text": question.title}]
             blocks.append({"type": "question", "attrs": attrs, "content": title})
         return {"type": "doc", "content": blocks}
@@ -173,6 +182,13 @@ SAMPLE_FORMS = [
             Question("name", "short_text", "What's your name?"),
             Question("email", "email", "Your email", required=True, placeholder="name@example.com"),
             Question("rating", "rating", "How was the workshop?", required=True),
+            Question("wrong", "long_text", "What went wrong?", show_if=("rating", ["1", "2", "3"])),
+            Question(
+                "enjoyed",
+                "long_text",
+                "What did you enjoy most?",
+                show_if=("rating", ["4", "5"]),
+            ),
             Question(
                 "source",
                 "single_choice",
@@ -190,6 +206,7 @@ SAMPLE_FORMS = [
             Question("return", "date", "When would you like to come back?"),
             Question("better", "long_text", "Anything we could do better?"),
         ],
+        new_responses=3,
         responses=[
             (
                 6.8,
@@ -197,6 +214,7 @@ SAMPLE_FORMS = [
                     "name": "Maya Lindqvist",
                     "email": "maya@example.com",
                     "rating": 5,
+                    "enjoyed": "My first bowl that did not collapse!",
                     "source": "Instagram",
                     "next": ["Wheel throwing", "Glazing"],
                     "attended": 1,
@@ -210,6 +228,7 @@ SAMPLE_FORMS = [
                     "name": "Daniel Osei",
                     "email": "daniel.osei@example.com",
                     "rating": 5,
+                    "enjoyed": "The calm atmosphere in the studio.",
                     "source": "A friend",
                     "next": ["Hand building"],
                     "attended": 3,
@@ -223,7 +242,8 @@ SAMPLE_FORMS = [
                     "rating": 3,
                     "source": "Walked past the studio",
                     "attended": 1,
-                    "better": "The entrance was hard to find. A sign on the street would help.",
+                    "wrong": "The entrance was hard to find, so I missed the start.",
+                    "better": "A sign on the street would help.",
                 },
             ),
             (
@@ -232,6 +252,7 @@ SAMPLE_FORMS = [
                     "name": "Elena Rossi",
                     "email": "elena.rossi@example.com",
                     "rating": 4,
+                    "enjoyed": "Watching the demonstration at the start.",
                     "source": "A friend",
                     "next": ["Wheel throwing"],
                     "attended": 1,
@@ -244,6 +265,7 @@ SAMPLE_FORMS = [
                     "name": "Priya Raman",
                     "email": "priya@example.com",
                     "rating": 5,
+                    "enjoyed": "Trying three techniques in one afternoon.",
                     "source": "Instagram",
                     "next": ["Wheel throwing", "Glazing", "Hand building"],
                     "attended": 5,
@@ -258,7 +280,8 @@ SAMPLE_FORMS = [
                     "rating": 2,
                     "source": "Instagram",
                     "attended": 1,
-                    "better": "The group was too big, so I waited a long time for a wheel.",
+                    "wrong": "The group was too big, so I waited a long time for a wheel.",
+                    "better": "Smaller groups, please.",
                 },
             ),
             (
@@ -278,6 +301,7 @@ SAMPLE_FORMS = [
                     "name": "Ben Carter",
                     "email": "ben.carter@example.com",
                     "rating": 5,
+                    "enjoyed": "Throwing on the wheel, as always.",
                     "source": "A friend",
                     "next": ["Wheel throwing", "Hand building"],
                     "attended": 4,
@@ -290,6 +314,7 @@ SAMPLE_FORMS = [
                     "name": "Chloé Martin",
                     "email": "chloe.martin@example.com",
                     "rating": 4,
+                    "enjoyed": "Everyone was so patient with beginners.",
                     "source": "Walked past the studio",
                     "next": ["Wheel throwing"],
                     "attended": 1,
@@ -315,6 +340,7 @@ SAMPLE_FORMS = [
                     "name": "Marcus Lee",
                     "email": "marcus.lee@example.com",
                     "rating": 5,
+                    "enjoyed": "The teacher explained every step twice.",
                     "source": "A friend",
                     "next": ["Wheel throwing"],
                     "attended": 1,
@@ -327,6 +353,7 @@ SAMPLE_FORMS = [
                     "name": "Sam Whitfield",
                     "email": "sam.w@example.com",
                     "rating": 5,
+                    "enjoyed": "Meeting the other regulars again.",
                     "source": "A friend",
                     "attended": 8,
                     "return": "2027-01-30",
@@ -343,7 +370,8 @@ SAMPLE_FORMS = [
                     "next": ["Wheel throwing", "Glazing"],
                     "attended": 1,
                     "return": "2027-03-06",
-                    "better": "It was a bit cold near the door.",
+                    "wrong": "It was cold near the door, and the clay got too stiff to shape.",
+                    "better": "A heater next to the door.",
                 },
             ),
             (
@@ -352,6 +380,7 @@ SAMPLE_FORMS = [
                     "name": "Aiko Tanaka",
                     "email": "aiko@example.com",
                     "rating": 5,
+                    "enjoyed": "Mixing my own glaze.",
                     "source": "Instagram",
                     "next": ["Glazing", "Hand building"],
                     "attended": 2,
@@ -393,4 +422,7 @@ def create_sample_form(user: User, sample: SampleForm) -> Form:
                 answers=sample.answers(answers),
                 submitted_at=now - timedelta(days=days_ago),
             )
+        ages = sorted(days_ago for days_ago, _ in sample.responses)
+        form.responses_seen_at = now - timedelta(days=ages[sample.new_responses])
+        form.save(update_fields=["responses_seen_at"])
     return form

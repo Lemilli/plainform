@@ -1,3 +1,5 @@
+import uuid
+
 import pytest
 
 from config.errors import ApiError
@@ -18,6 +20,27 @@ def test_every_choice_is_valid():
             assert clean_design(design) == design
 
 
+def test_pictures_are_optional():
+    pictures = {"cover": str(uuid.uuid4()), "logo": str(uuid.uuid4())}
+    for name, image_id in pictures.items():
+        design = {**DEFAULT_DESIGN, name: image_id}
+        assert clean_design(design) == design
+    assert clean_design({**DEFAULT_DESIGN, **pictures}) == {**DEFAULT_DESIGN, **pictures}
+
+
+def test_unset_pictures_are_left_out(form):
+    """Otherwise a form published earlier would suddenly report unpublished changes."""
+    name = question()
+    form.publish(name)
+    unset = {**DEFAULT_DESIGN, "cover": None, "logo": None}
+    assert form.save(name, design=unset)["has_unpublished_changes"] is False
+    assert detail(form)["design"] == DEFAULT_DESIGN
+    cover = {**DEFAULT_DESIGN, "cover": str(uuid.uuid4())}
+    assert form.save(name, design=cover)["has_unpublished_changes"] is True
+    form.publish(name, design=cover)
+    assert form.public()["design"] == cover
+
+
 INVALID_DESIGNS = [
     None,
     "green",
@@ -33,6 +56,11 @@ INVALID_DESIGNS = [
     {**DEFAULT_DESIGN, "font": ["plain"]},
     {**DEFAULT_DESIGN, "layout": {}},
     {**DEFAULT_DESIGN, "layout": True},
+    {**DEFAULT_DESIGN, "cover": ""},
+    {**DEFAULT_DESIGN, "cover": "https://example.com/cover.png"},
+    {**DEFAULT_DESIGN, "logo": 5},
+    {**DEFAULT_DESIGN, "logo": ["x"]},
+    {"cover": None, "logo": None},
 ]
 
 

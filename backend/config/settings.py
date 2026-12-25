@@ -100,7 +100,12 @@ REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_PARSER_CLASSES": ["config.parsers.LimitedJSONParser"],
     "EXCEPTION_HANDLER": "config.exception_handler.handle_exception",
-    "DEFAULT_THROTTLE_RATES": {"login": "10/min", "signup": "20/hour", "submission": "60/min"},
+    "DEFAULT_THROTTLE_RATES": {
+        "login": "10/min",
+        "signup": "20/hour",
+        "submission": "60/min",
+        "upload": "60/hour",
+    },
     # How many proxies add to X-Forwarded-For. Entries before those can be forged by the client.
     "NUM_PROXIES": int(os.environ.get("PROXY_COUNT", "1")) if BEHIND_PROXY else 0,
 }

@@ -8,8 +8,10 @@ from threading import Barrier
 import pytest
 from django.db import connection
 
-from forms.models import Form, Submission
+from forms import images
+from forms.models import Form, Image, Submission
 from tests.conftest import ApiClient, FormHelper, client_for, question
+from tests.pictures import png
 
 pytestmark = pytest.mark.django_db(transaction=True)
 THREADS = 6
@@ -75,6 +77,19 @@ def test_publishing(form):
     numbers = saved.versions.order_by("number").values_list("number", flat=True)
     assert list(numbers) == list(range(1, THREADS + 1))
     assert saved.current_version.number == THREADS
+
+
+@pytest.mark.parametrize(("limit", "value"), [("MAX_IMAGES", 2), ("MAX_TOTAL_BYTES", 2500)])
+def test_uploads_cannot_pass_the_limits_together(form, monkeypatch, limit, value):
+    monkeypatch.setattr(images, limit, value)
+
+    def upload():
+        client = ApiClient()
+        client.force_login(form.client.user)
+        return client.generic("POST", "/api/images", png(size=1000), content_type="image/png")
+
+    assert at_once(upload) == [201] * 2 + [409] * (THREADS - 2)
+    assert Image.objects.count() == 2
 
 
 def test_signing_up_with_the_same_email(db):

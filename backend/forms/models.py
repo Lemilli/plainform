@@ -32,6 +32,7 @@ class Form(models.Model):
         "FormVersion", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
     is_open = models.BooleanField(default=True)
+    responses_seen_at = models.DateTimeField(null=True, blank=True)  # later ones are new
     created_at = models.DateTimeField(default=timezone.now)
     updated_at = models.DateTimeField(default=timezone.now)  # last draft edit
 
@@ -90,6 +91,24 @@ class Submission(models.Model):
             models.UniqueConstraint(fields=["form", "token"], name="unique_submission_token")
         ]
         indexes = [models.Index(fields=["form", "-submitted_at"])]
+
+    def __str__(self) -> str:
+        return str(self.id)
+
+
+class Image(models.Model):
+    """A picture in a form. Kept in the database, because the host has no lasting disk."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="images"
+    )
+    content = models.BinaryField()
+    content_type = models.CharField(max_length=20)
+    width = models.PositiveIntegerField()
+    height = models.PositiveIntegerField()
+    size = models.PositiveIntegerField()  # in bytes
+    created_at = models.DateTimeField(default=timezone.now)
 
     def __str__(self) -> str:
         return str(self.id)

@@ -41,10 +41,11 @@ def test_creates_an_account_that_can_log_in(demo_env, visitor):
     data = {"email": "demo@example.com", "password": PASSWORD}
     assert visitor.send("POST", "/auth/login", data).status_code == 200
     items = visitor.send("GET", "/forms").json()["items"]
-    assert [(item["title"], item["status"], item["response_count"]) for item in items] == [
-        ("Pottery workshop feedback", "published", 14),
-        ("Glaze order", "draft", 0),
-        ("Summer open day RSVP", "closed", 5),
+    names = ("title", "status", "response_count", "new_response_count")
+    assert [tuple(item[name] for name in names) for item in items] == [
+        ("Pottery workshop feedback", "published", 14, 3),
+        ("Glaze order", "draft", 0, 0),
+        ("Summer open day RSVP", "closed", 5, 0),
     ]
     for item in items:
         assert visitor.send("GET", f"/forms/{item['id']}/responses").status_code == 200
@@ -58,6 +59,14 @@ def test_samples_show_the_new_features(demo_env):
     rating_id = questions[2]["id"]
     ratings = [submission.answers[rating_id] for submission in pottery.submissions.all()]
     assert len(ratings) == 14 and len(set(ratings)) > 2
+
+    wrong, enjoyed = questions[3:5]
+    assert (wrong["title"], wrong["required"]) == ("What went wrong?", False)
+    assert wrong["show_if"] == {"question_id": rating_id, "any_of": ["1", "2", "3"]}
+    assert (enjoyed["title"], enjoyed["required"]) == ("What did you enjoy most?", False)
+    assert enjoyed["show_if"] == {"question_id": rating_id, "any_of": ["4", "5"]}
+    for question in (wrong, enjoyed):
+        assert any(question["id"] in item.answers for item in pottery.submissions.all())
 
     rsvp = Form.objects.get(title="Summer open day RSVP")
     assert rsvp.current_version.design == rsvp.design

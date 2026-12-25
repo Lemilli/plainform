@@ -6,15 +6,14 @@ from forms.models import Form, FormVersion
 
 def publish(form: Form) -> FormVersion:
     """Freezes the draft as a new version. The caller must hold a lock on the form."""
-    questions = list_questions(form.draft_doc)
-    check_publishable(questions)
+    check_publishable(form.draft_doc)
     latest = form.versions.order_by("-number").values_list("number", flat=True).first()
     form.current_version = form.versions.create(
         number=(latest or 0) + 1,
         title=form.title,
         doc=form.draft_doc,
         design=form.design,
-        questions=questions,
+        questions=list_questions(form.draft_doc),
         published_at=timezone.now(),
     )
     form.save(update_fields=["current_version"])

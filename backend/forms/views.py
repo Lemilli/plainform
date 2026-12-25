@@ -1,7 +1,7 @@
 """Endpoints for the owner. Every query starts from the forms of the logged-in user."""
 
 from django.db import transaction
-from django.db.models import Count
+from django.db.models import Count, F, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.response import Response
@@ -24,12 +24,13 @@ def summary_body(form: Form) -> dict:
         "status": form.status,
         "public_id": form.public_id,
         "response_count": form.response_count,
+        "new_response_count": form.new_response_count,
         "updated_at": form.updated_at,
     }
 
 
 def detail_response(request, form_id, status: int = 200) -> Response:
-    forms = with_response_count(request.user.forms).select_related("current_version")
+    forms = with_response_counts(request.user.forms).select_related("current_version")
     form = get_object_or_404(forms, id=form_id)
     version = form.current_version
     body = {
@@ -43,8 +44,13 @@ def detail_response(request, form_id, status: int = 200) -> Response:
     return Response(body, status=status)
 
 
-def with_response_count(forms):
-    return forms.annotate(response_count=Count("submissions"))
+def with_response_counts(forms):
+    # Both counts share one join, so neither multiplies the rows of the other.
+    is_new = Q(responses_seen_at=None) | Q(submissions__submitted_at__gt=F("responses_seen_at"))
+    return forms.annotate(
+        response_count=Count("submissions"),
+        new_response_count=Count("submissions", filter=is_new),
+    )
 
 
 def lock_form(request, form_id) -> Form:
@@ -83,7 +89,7 @@ class FormListView(APIView):
     max_body_bytes = MAX_DRAFT_BODY_BYTES
 
     def get(self, request):
-        forms = with_response_count(request.user.forms).defer("draft_doc")
+        forms = with_response_counts(request.user.forms).defer("draft_doc")
         items = [summary_body(form) for form in forms.order_by("-updated_at", "id")]
         return Response({"items": items})
 

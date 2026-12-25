@@ -2,6 +2,7 @@ import pytest
 from django.conf import settings as django_settings
 
 from tests.conftest import PASSWORD, ApiClient, question
+from tests.pictures import png
 
 pytestmark = pytest.mark.django_db
 
@@ -42,6 +43,16 @@ def test_submission(form, no_rate_limits):
     assert [form.submit(version_id, {}).status_code for _ in range(3)] == [201, 201, 429]
 
 
+def test_upload(owner, stranger, no_rate_limits):
+    no_rate_limits["upload"] = "2/hour"
+
+    def upload(client):
+        return client.generic("POST", "/api/images", png(), content_type="image/png").status_code
+
+    assert [upload(owner), upload(owner), upload(owner)] == [201, 201, 429]
+    assert upload(stranger) == 429  # the same address
+
+
 @pytest.mark.parametrize(("proxies", "statuses"), [(0, [400, 429]), (1, [400, 400])])
 def test_forwarded_address_counts_only_behind_a_proxy(
     owner, no_rate_limits, settings, proxies, statuses
@@ -69,4 +80,4 @@ def test_a_forged_address_does_not_help_behind_a_proxy(owner, no_rate_limits, se
 
 def test_real_limits_are_configured():
     rates = django_settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]
-    assert set(rates) == {"login", "signup", "submission"} and all(rates.values())
+    assert set(rates) == {"login", "signup", "submission", "upload"} and all(rates.values())

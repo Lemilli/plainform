@@ -15,6 +15,7 @@ def test_new_form(owner):
         "title": "",
         "status": "draft",
         "response_count": 0,
+        "new_response_count": 0,
         "draft_doc": {"type": "doc", "content": [{"type": "paragraph"}]},
         "design": DEFAULT_DESIGN,
         "revision": 1,
@@ -33,7 +34,8 @@ def test_list_shows_own_forms_with_the_last_edited_first(owner, stranger):
     items = owner.send("GET", "/forms").json()["items"]
     assert [item["id"] for item in items] == [first.id, second.id]
     assert set(items[0]) == {
-        "id", "title", "status", "public_id", "response_count", "updated_at"
+        "id", "title", "status", "public_id", "response_count", "new_response_count",
+        "updated_at",
     }  # fmt: skip
     assert (items[0]["title"], items[0]["status"], items[0]["response_count"]) == (
         "First",
@@ -162,6 +164,7 @@ OWNER_ENDPOINTS = [
     ("DELETE", ""),
     ("POST", "/publish"),
     ("POST", "/availability"),
+    ("POST", "/seen"),
     ("GET", "/responses"),
     ("GET", "/summary"),
     ("GET", "/responses.csv"),
@@ -186,3 +189,4 @@ def test_only_the_owner_has_access(form, stranger, visitor, method, path):
 
     saved = Form.objects.get(id=form.id)
     assert (saved.revision, saved.is_open, saved.submissions.count()) == (form.revision, True, 1)
+    assert saved.responses_seen_at is None

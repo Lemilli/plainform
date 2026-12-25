@@ -7,6 +7,8 @@ from datetime import date
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 
+from forms.conditions import is_shown
+
 MAX_LENGTHS = {"short_text": 500, "long_text": 5000, "email": 254}
 # The whole numbers a respondent can choose from.
 STEPS = {"rating": range(1, 6), "scale": range(0, 11)}
@@ -31,9 +33,15 @@ class InvalidAnswer(Exception):
 
 
 def check_answers(questions: list[dict], raw: dict) -> tuple[dict, dict[str, str]]:
-    """Returns the cleaned answers and the errors, both keyed by question id."""
+    """Returns the cleaned answers and the errors, both keyed by question id.
+
+    Hidden questions are skipped. An invalid answer only gets its own error: the questions that
+    depend on it stay hidden until it is corrected.
+    """
     answers, errors = {}, {}
     for question in questions:
+        if not is_shown(question.get("show_if"), answers):
+            continue
         question_id, kind = question["id"], question["kind"]
         value = raw.get(question_id)
         if isinstance(value, str):
