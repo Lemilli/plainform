@@ -41,6 +41,7 @@
   --color-border-field: #7f8a84;
   --color-danger: #ff9d94;
   --color-danger-soft: #3d2220;
+  --shadow-menu: 0 0 0 1px rgb(255 255 255 / 18%), 0 6px 20px rgb(0 0 0 / 45%);
 }
 .background-night.accent-green { --color-accent: #5fd3a8; --color-accent-hover: #83dfbd; --color-accent-soft: #1d3a30; }
 .background-night.accent-blue { --color-accent: #8fb4ff; --color-accent-hover: #b0caff; --color-accent-soft: #222f4d; }

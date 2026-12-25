@@ -25,13 +25,14 @@ SUMMARY_TYPES = {
 def summarise(table: ResponseTable, submissions) -> dict:
     """`submissions` are pairs of version id and stored answers, newest first."""
     types = {column["question_id"]: SUMMARY_TYPES[column["kind"]] for column in table.columns}
+    kinds = {column["question_id"]: column["kind"] for column in table.columns}
     values = defaultdict(list)
     total = 0
     for version_id, answers in submissions:
         total += 1
         for question_id, value in answers.items():
             answered_kind = table.questions[version_id][question_id]["kind"]
-            if SUMMARY_TYPES[answered_kind] == types[question_id]:
+            if fits(answered_kind, kinds[question_id]):
                 values[question_id].append(value)
 
     questions = []
@@ -44,6 +45,13 @@ def summarise(table: ResponseTable, submissions) -> dict:
         result = SUMMARIES[summary_type](history, values[question_id])
         questions.append({**column, "type": summary_type, **result})
     return {"total": total, "questions": questions}
+
+
+def fits(answered_kind: str, newest_kind: str) -> bool:
+    """Whether an old answer still means the same. 4 of 5 stars is not 4 on a scale to 10."""
+    if SUMMARY_TYPES[newest_kind] == "steps":
+        return answered_kind == newest_kind
+    return SUMMARY_TYPES[answered_kind] == SUMMARY_TYPES[newest_kind]
 
 
 # Each of these gets the question as it was in every version, newest first, and its answers.
@@ -68,8 +76,6 @@ def _choices(history: list[dict], values: list) -> dict:
 
 def _steps(history: list[dict], values: list) -> dict:
     steps = STEPS[history[0]["kind"]]
-    # A scale that became a rating can have answers above 5.
-    values = [value for value in values if value in steps]
     counts = Counter(values)
     return {
         "answered": len(values),

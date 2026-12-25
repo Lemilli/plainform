@@ -1,5 +1,5 @@
 import { ArrowLeft, CircleAlert, LoaderCircle } from "lucide-react";
-import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError } from "../api/client";
 import type { Answers, Block, Design, FormDoc, Inline } from "../api/types";
 import { questionsIn, readAnswers, type Values } from "./answers";
@@ -16,6 +16,8 @@ type Props = {
 };
 
 const inputs = ":is(input, textarea, select)";
+/** Clicks this soon after a new screen were meant for the one before it. */
+const SETTLE_MS = 500;
 
 /** A form that can be filled in. Used by the public page and by the preview. */
 export function FormFill({ title, doc, layout, onSubmit }: Props) {
@@ -27,7 +29,9 @@ export function FormFill({ title, doc, layout, onSubmit }: Props) {
   const [goingBack, setGoingBack] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const trap = useRef<HTMLInputElement>(null);
+  const stepBox = useRef<HTMLDivElement>(null);
   const moveOn = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const movedAt = useRef(-SETTLE_MS);
 
   const oneByOne = layout === "steps";
   const questions = useMemo(() => questionsIn(doc), [doc]);
@@ -37,6 +41,7 @@ export function FormFill({ title, doc, layout, onSubmit }: Props) {
 
   const goTo = (next: number) => {
     clearTimeout(moveOn.current);
+    movedAt.current = performance.now();
     setGoingBack(next < step);
     setStep(Math.max(0, Math.min(next, steps.length - 1)));
   };
@@ -48,9 +53,14 @@ export function FormFill({ title, doc, layout, onSubmit }: Props) {
     if (!oneByOne || shownStep.current === step) return;
     shownStep.current = step;
     window.scrollTo(0, 0);
-    const target = form.current?.querySelector<HTMLElement>(`[data-question-id] ${inputs}, .page__title`);
+    const box = stepBox.current;
+    const field =
+      box?.querySelector<HTMLElement>("input:checked") ??
+      box?.querySelector<HTMLElement>(`[data-question-id] ${inputs}`);
+    // With text above the question, start at the top, so that nobody misses it.
+    const target = current.text.length || !field ? box : field;
     target?.focus({ preventScroll: true });
-  }, [oneByOne, step]);
+  }, [oneByOne, step, current]);
 
   const showErrors = (found: Record<string, string>) => {
     setErrors(found);
@@ -67,7 +77,7 @@ export function FormFill({ title, doc, layout, onSubmit }: Props) {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (sending) return;
+    if (sending || performance.now() - movedAt.current < SETTLE_MS) return;
     setFailure("");
     if (!isLast) {
       const asked = current.question ? [current.question.attrs] : [];
@@ -109,15 +119,20 @@ export function FormFill({ title, doc, layout, onSubmit }: Props) {
     );
   };
 
+  // Holding Enter must not run through the questions.
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === "Enter" && event.repeat && !(event.target instanceof HTMLTextAreaElement)) event.preventDefault();
+  };
+
   const isWelcome = oneByOne && !current.question && !isLast;
   const action = isWelcome ? "Start" : isLast ? (failure ? "Submit again" : "Submit") : "Next";
 
   return (
-    <form className={`page ${oneByOne ? "page--steps" : ""}`} onSubmit={submit} noValidate ref={form}>
+    <form className={`page ${oneByOne ? "page--steps" : ""}`} onSubmit={submit} onKeyDown={onKeyDown} noValidate ref={form}>
       {oneByOne && <Progress done={step} total={steps.length} />}
 
       {oneByOne ? (
-        <div className={`step ${goingBack ? "step--back" : ""}`} key={step}>
+        <div className={`step ${goingBack ? "step--back" : ""}`} key={step} ref={stepBox} tabIndex={-1}>
           {step === 0 && title && !current.question && <Title text={title} />}
           {current.text.map((block, index) => (
             <TextBlock key={index} block={block} />

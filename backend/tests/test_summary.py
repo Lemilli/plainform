@@ -194,10 +194,11 @@ def test_choices_stay_when_the_kind_of_choice_changes(form):
 def test_a_scale_that_became_a_rating(form):
     scale = optional("scale")
     answer(form, form.publish(scale), *({id_of(scale): value} for value in (0, 4, 9)))
-    form.publish(optional("rating", id=id_of(scale)))
+    rating = optional("rating", id=id_of(scale))
+    answer(form, form.publish(rating), {id_of(scale): 5})
     result = only(form)
-    assert (result["answered"], result["average"]) == (1, 4)
-    assert result["counts"] == step_counts(1, 0, 0, 0, 1, 0)
+    # 4 of 10 is not 4 of 5, so only the rating counts.
+    assert (result["kind"], result["answered"], result["average"]) == ("rating", 1, 5)
 
 
 def test_queries_do_not_grow_with_responses(form, django_assert_num_queries):

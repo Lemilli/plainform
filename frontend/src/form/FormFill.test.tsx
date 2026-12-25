@@ -20,6 +20,7 @@ const doc: FormDoc = {
   type: "doc",
   content: [question("r", "rating", "Rate it"), question("s", "single_choice", "Again?"), question("t", "short_text", "Name?")],
 };
+const settle = () => new Promise((resolve) => setTimeout(resolve, 550));
 const start = () => {
   const onSubmit = vi.fn(async () => {});
   render(<FormFill title="Visit" doc={doc} layout="steps" onSubmit={onSubmit} />);
@@ -35,6 +36,7 @@ it("walks through the questions one at a time, moving on after a tap", async () 
   await user.click(await screen.findByText("No", {}, { timeout: 2000 }));
   await user.type(await screen.findByLabelText(/Name\?/, {}, { timeout: 2000 }), "Ada");
   expect(onSubmit).not.toHaveBeenCalled();
+  await settle();
   await user.click(screen.getByText("Submit"));
   await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ r: 4, s: "b", t: "Ada" }, ""));
 });
@@ -42,10 +44,46 @@ it("walks through the questions one at a time, moving on after a tap", async () 
 it("stays while choosing with the keyboard, and stops at an empty required question", async () => {
   const { user } = start();
   await user.click(screen.getByText("Start"));
+  await settle();
   await user.click(screen.getByText("Next"));
   expect(screen.getByText("Please choose a rating.")).toBeTruthy();
   screen.getByLabelText("1 star").focus();
   await user.keyboard("{ArrowRight}");
   await new Promise((resolve) => setTimeout(resolve, 600));
   expect(screen.getByText("Rate it")).toBeTruthy();
+});
+
+const optional: FormDoc = {
+  type: "doc",
+  content: [question("r", "rating", "Rate it", false), question("t", "short_text", "Name?", false)],
+};
+
+it("never sends the form through a click that was meant for the question before", async () => {
+  const onSubmit = vi.fn(async () => {});
+  const user = userEvent.setup();
+  render(<FormFill title="" doc={optional} layout="steps" onSubmit={onSubmit} />);
+  await user.dblClick(screen.getByText("Next"));
+  expect(screen.getByText("Submit")).toBeTruthy();
+  await user.click(screen.getByText("Submit"));
+  expect(onSubmit).not.toHaveBeenCalled();
+  await settle();
+  await user.click(screen.getByText("Submit"));
+  await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+});
+
+it("keeps an optional answer that is tapped again after going back, and can clear it", async () => {
+  const onSubmit = vi.fn(async () => {});
+  const user = userEvent.setup();
+  render(<FormFill title="" doc={optional} layout="steps" onSubmit={onSubmit} />);
+  await user.click(screen.getByLabelText("3 stars"));
+  await screen.findByText("Name?", {}, { timeout: 2000 });
+  await user.click(screen.getByText("Back"));
+  const chosen = screen.getByLabelText<HTMLInputElement>("3 stars");
+  expect(document.activeElement).toBe(chosen);
+  await user.click(chosen);
+  await screen.findByText("Name?", {}, { timeout: 2000 });
+  await user.click(screen.getByText("Back"));
+  expect(screen.getByLabelText<HTMLInputElement>("3 stars").checked).toBe(true);
+  await user.click(screen.getByText("Clear answer"));
+  expect(screen.getByLabelText<HTMLInputElement>("3 stars").checked).toBe(false);
 });

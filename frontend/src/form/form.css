@@ -21,6 +21,7 @@
 
 .rating {
   display: flex;
+  width: fit-content;
   margin-left: calc(-1 * var(--space-2));
 }
 .rating__star {
@@ -119,6 +120,12 @@
   outline-offset: var(--focus-offset-inside);
 }
 
+.question__clear {
+  margin-top: var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
 /* One question at a time */
 .page--steps {
   justify-content: center;
@@ -159,6 +166,9 @@
   background: var(--color-accent);
   transform-origin: left;
   transition: transform 0.4s ease;
+}
+.step:focus {
+  outline: none;
 }
 .step {
   animation: step-in 0.32s cubic-bezier(0.2, 0.7, 0.3, 1);

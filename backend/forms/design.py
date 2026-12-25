@@ -10,8 +10,11 @@ DESIGN_CHOICES = {
 }
 
 
+DEFAULT_DESIGN = {"accent": "green", "background": "white", "font": "plain", "layout": "page"}
+
+
 def default_design() -> dict:
-    return {"accent": "green", "background": "white", "font": "plain", "layout": "page"}
+    return dict(DEFAULT_DESIGN)
 
 
 def clean_design(raw) -> dict:

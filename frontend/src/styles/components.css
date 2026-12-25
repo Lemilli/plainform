@@ -4,7 +4,7 @@
 
 :where(h1, h2, h3, p, ul, dl, dd, figure) { margin: 0; padding: 0; }
 :where(ul) { list-style: none; }
-:where(button, input, textarea) { margin: 0; font: inherit; color: inherit; letter-spacing: inherit; }
+:where(button, input, textarea, select) { margin: 0; font: inherit; color: inherit; letter-spacing: inherit; }
 :where(button) { cursor: pointer; }
 a { color: inherit; text-underline-offset: var(--space-1); }
 a:hover { color: inherit; }

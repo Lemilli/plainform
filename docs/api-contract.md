@@ -198,7 +198,7 @@ type SummaryQuestion = {
 ```
 
 - `title`, `kind` and option labels come from the newest version that has the question. Options that exist only in older versions follow, if anyone chose them.
-- If a question changed kind, only answers that fit its newest `type` are counted.
+- If a question changed kind, only answers that fit its newest `type` are counted. Ratings and scales never mix, because 4 of 5 is not 4 of 10.
 
 **`DELETE /forms/:id/responses/:response_id`** returns `204`.
 

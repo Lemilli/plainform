@@ -25,4 +25,4 @@ RUN python -m whitenoise.compress --quiet frontend_dist \
 USER app
 EXPOSE 8000
 ENTRYPOINT ["./entrypoint.sh"]
-CMD ["sh", "-c", "gunicorn config.wsgi --bind 0.0.0.0:${PORT:-8000} --workers 2 --threads 4 --no-control-socket --access-logfile -"]
+CMD ["sh", "-c", "gunicorn config.wsgi --bind 0.0.0.0:${PORT:-8000} --workers 2 --threads 4 --no-control-socket --access-logfile - --access-logformat 'TEMP xff=%({x-forwarded-for}i)s cf=%({cf-connecting-ip}i)s %(r)s %(s)s'"]

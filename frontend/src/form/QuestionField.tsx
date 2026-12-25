@@ -56,6 +56,11 @@ export function QuestionField({ block, value, error, onChange, onPicked }: Props
         >
           {content}
         </div>
+        {onPicked && !required && text && (
+          <button type="button" className="text-btn question__clear" onClick={() => onChange("")}>
+            Clear answer
+          </button>
+        )}
       </>,
     );
   const radio = (option: string) => ({
@@ -66,9 +71,12 @@ export function QuestionField({ block, value, error, onChange, onPicked }: Props
       onChange(option);
       if (byPointer.current) onPicked?.();
     },
-    // An optional choice can be taken back.
     onClick: () => {
-      if (text === option && !required) onChange("");
+      if (text !== option) return;
+      // After going back, tapping the same answer again means "yes, still this one".
+      if (onPicked) byPointer.current && onPicked();
+      // On one page, tapping an optional answer again takes it back.
+      else if (!required) onChange("");
     },
   });
 

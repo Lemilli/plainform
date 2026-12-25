@@ -5,7 +5,7 @@ from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
-from forms.design import default_design
+from forms.design import DEFAULT_DESIGN, default_design
 
 TITLE_MAX_LENGTH = 200
 
@@ -25,7 +25,7 @@ class Form(models.Model):
     )
     title = models.CharField(max_length=TITLE_MAX_LENGTH, blank=True, default="")
     draft_doc = models.JSONField(default=empty_document)
-    design = models.JSONField(default=default_design)
+    design = models.JSONField(default=default_design, db_default=DEFAULT_DESIGN)
     revision = models.PositiveIntegerField(default=1)
     public_id = models.CharField(max_length=32, unique=True, default=new_public_id)
     current_version = models.ForeignKey(
@@ -64,7 +64,7 @@ class FormVersion(models.Model):
     number = models.PositiveIntegerField()
     title = models.CharField(max_length=TITLE_MAX_LENGTH, blank=True)
     doc = models.JSONField()
-    design = models.JSONField(default=default_design)
+    design = models.JSONField(default=default_design, db_default=DEFAULT_DESIGN)
     questions = models.JSONField()  # see documents.list_questions
     published_at = models.DateTimeField(default=timezone.now)
 
