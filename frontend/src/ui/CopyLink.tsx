@@ -36,7 +36,7 @@ export function CopyLink({ publicId }: { publicId: string }) {
           aria-label="Form link"
           onFocus={(e) => e.target.select()}
         />
-        <button type="button" className="btn btn--primary" onClick={copy}>
+        <button type="button" className="btn btn--primary" data-first onClick={copy}>
           {state === "copied" ? <Check className="icon" aria-hidden /> : <Copy className="icon" aria-hidden />}
           <span role="status">{state === "copied" ? "Copied" : "Copy link"}</span>
         </button>

@@ -10,6 +10,8 @@ export function Dialog({ title, onClose, children }: Props) {
   useEffect(() => {
     const dialog = ref.current!;
     dialog.showModal();
+    // The browser would pick the close button.
+    dialog.querySelector<HTMLElement>("[data-first]")?.focus();
     return () => dialog.close();
   }, []);
 
@@ -61,7 +63,7 @@ export function ConfirmDialog({ title, text, action, error, busy, onConfirm, onC
       <p className="dialog__text">{text}</p>
       {error && <ErrorText>{error}</ErrorText>}
       <div className="dialog__actions">
-        <button type="button" className="btn" autoFocus onClick={onClose}>
+        <button type="button" className="btn" data-first onClick={onClose}>
           Cancel
         </button>
         <button type="button" className="btn btn--danger" disabled={busy} onClick={onConfirm}>

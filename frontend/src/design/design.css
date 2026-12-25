@@ -181,3 +181,19 @@
 .brand__preview--logo {
   object-fit: contain;
 }
+
+/* On phones a sheet at the bottom, so that the form above shows every change. */
+@media (max-width: 600px) {
+  .panel.panel--fixed.design-panel {
+    top: auto;
+    height: 52vh;
+    max-width: none;
+    border-top: var(--border-line);
+    border-left: 0;
+    border-radius: var(--radius-l) var(--radius-l) 0 0;
+    box-shadow: 0 -8px 28px rgb(24 32 27 / 18%);
+  }
+  .design-panel .panel__head {
+    padding: var(--space-2) var(--space-3) var(--space-2) var(--space-5);
+  }
+}

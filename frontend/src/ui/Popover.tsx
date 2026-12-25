@@ -31,7 +31,7 @@ export function Popover({ anchor, placement = "bottom-start", onClose, className
         middleware: [
           offset(8),
           flip({ padding: 8 }),
-          shift({ padding: 8 }),
+          shift({ padding: 8, crossAxis: true }),
           size({
             padding: 8,
             apply: ({ availableHeight }) => {

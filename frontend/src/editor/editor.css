@@ -375,3 +375,19 @@
   color: var(--color-placeholder);
   opacity: 1;
 }
+
+@media (max-width: 600px) {
+  .page--editor {
+    --gutter: 44px;
+  }
+  .editor-frame > .gutter {
+    left: 4px;
+  }
+  /* "Add a question" and the "/" key do the same, and the form gets the room. */
+  .editor-frame > .gutter > [aria-label="Add a block below"] {
+    display: none;
+  }
+  .editor-frame > .gutter > [data-grip] {
+    width: 36px;
+  }
+}
