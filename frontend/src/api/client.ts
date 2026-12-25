@@ -1,0 +1,53 @@
+import type { ApiErrorBody, FormDetail, FormDoc, FormSummary, SaveResult, User } from "./types";
+
+export class ApiError extends Error {
+  status: number;
+  code: string;
+  errors: Record<string, string>;
+
+  constructor(status: number, body: Partial<ApiErrorBody>) {
+    super(body.message ?? "Something went wrong. Please try again.");
+    this.status = status;
+    this.code = body.code ?? "unknown";
+    this.errors = body.errors ?? {};
+  }
+}
+
+const csrfToken = () => document.cookie.match(/(?:^|; )csrftoken=([^;]+)/)?.[1] ?? "";
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`/api${path}`, {
+      method,
+      headers: {
+        ...(body !== undefined && { "Content-Type": "application/json" }),
+        ...(method !== "GET" && { "X-CSRFToken": csrfToken() }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0, { code: "offline", message: "Can't reach the server. Check your connection." });
+  }
+  if (response.status === 204) return undefined as T;
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new ApiError(response.status, data);
+  return data as T;
+}
+
+export const api = {
+  me: () => request<{ user: User | null }>("GET", "/auth/me"),
+  signup: (email: string, password: string) => request<{ user: User }>("POST", "/auth/signup", { email, password }),
+  login: (email: string, password: string) => request<{ user: User }>("POST", "/auth/login", { email, password }),
+  logout: () => request<void>("POST", "/auth/logout"),
+
+  listForms: () => request<{ items: FormSummary[] }>("GET", "/forms"),
+  createForm: () => request<FormDetail>("POST", "/forms"),
+  getForm: (id: string) => request<FormDetail>("GET", `/forms/${id}`),
+  saveForm: (id: string, patch: { revision: number; title?: string; draft_doc?: FormDoc }) =>
+    request<SaveResult>("PATCH", `/forms/${id}`, patch),
+  deleteForm: (id: string) => request<void>("DELETE", `/forms/${id}`),
+  publishForm: (id: string, revision: number) => request<FormDetail>("POST", `/forms/${id}/publish`, { revision }),
+  setAvailability: (id: string, is_open: boolean) =>
+    request<FormDetail>("POST", `/forms/${id}/availability`, { is_open }),
+};

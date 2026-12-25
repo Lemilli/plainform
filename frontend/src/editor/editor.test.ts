@@ -1,0 +1,154 @@
+import { Editor } from "@tiptap/core";
+import { afterEach, describe, expect, it } from "vitest";
+import type { QuestionAttrs } from "../api/types";
+import { continueBelow, deleteBlock, duplicateBlock, insertAfter, insertFromSlash, turnInto } from "./blocks";
+import { createExtensions } from "./extensions";
+import { filterItems } from "./kinds";
+import { normalizeLink } from "./TextToolbar";
+
+let editor: Editor;
+afterEach(() => editor?.destroy());
+
+const question = (id: string, title: string, attrs: Partial<QuestionAttrs> = {}) => ({
+  type: "question",
+  attrs: { id, kind: "short_text", required: true, placeholder: "", options: [], ...attrs },
+  content: [{ type: "text", text: title }],
+});
+const paragraph = (text = "") => ({ type: "paragraph", ...(text && { content: [{ type: "text", text }] }) });
+
+function open(...content: object[]) {
+  editor = new Editor({ extensions: createExtensions(), content: { type: "doc", content } });
+  return editor;
+}
+const blocks = () => editor.getJSON().content!;
+const ids = () => blocks().flatMap((b) => (b.type === "question" ? [b.attrs!.id as string] : []));
+const posOf = (index: number) => {
+  let pos = 0;
+  for (let i = 0; i < index; i++) pos += editor.state.doc.child(i).nodeSize;
+  return pos;
+};
+
+describe("question ids", () => {
+  it("keeps the original id when a copy is pasted above it", () => {
+    open(paragraph("Intro"), question("q1", "Name"));
+    editor.commands.insertContentAt(0, question("q1", "Name copy"));
+    expect(ids()).toHaveLength(2);
+    expect(ids()[0]).not.toBe("q1");
+    expect(ids()[1]).toBe("q1");
+  });
+
+  it("keeps the original id when a copy is pasted below it", () => {
+    open(question("q1", "Name"), paragraph("End"));
+    editor.commands.insertContentAt(editor.state.doc.content.size, question("q1", "Name copy"));
+    expect(ids()[0]).toBe("q1");
+    expect(ids()[1]).not.toBe("q1");
+  });
+
+  it("keeps the id when a question is moved, or deleted and undone", () => {
+    open(question("q1", "Name"), question("q2", "Email"));
+    const node = editor.state.doc.child(0);
+    const { tr } = editor.state;
+    tr.delete(0, node.nodeSize).insert(tr.doc.content.size, node);
+    editor.view.dispatch(tr);
+    expect(ids()).toEqual(["q2", "q1"]);
+    deleteBlock(editor, posOf(1));
+    expect(ids()).toEqual(["q2"]);
+    editor.commands.undo();
+    expect(ids()).toContain("q1");
+  });
+
+  it("gives a missing id a value", () => {
+    open(paragraph());
+    editor.commands.insertContentAt(0, question("", "Name"));
+    expect(ids()[0]).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it("gives duplicates a new id", () => {
+    open(question("q1", "Name"));
+    duplicateBlock(editor, 0);
+    expect(new Set(ids()).size).toBe(2);
+    expect(blocks()[1]!.content).toEqual([{ type: "text", text: "Name" }]);
+  });
+});
+
+describe("block operations", () => {
+  it("replaces an empty line and keeps a written one", () => {
+    open(paragraph());
+    insertAfter(editor, 0, { type: "question", kind: "email" });
+    expect(blocks().map((b) => b.type)).toEqual(["question"]);
+    insertAfter(editor, 0, { type: "paragraph" });
+    expect(blocks().map((b) => b.type)).toEqual(["question", "paragraph"]);
+  });
+
+  it("inserts from the slash menu below text that was already written", () => {
+    open(paragraph("Hello /em"));
+    insertFromSlash(editor, { from: 7, to: 10 }, { type: "question", kind: "email" });
+    expect(blocks()).toMatchObject([{ content: [{ text: "Hello " }] }, { type: "question", attrs: { kind: "email" } }]);
+  });
+
+  it("leaves a line to write on after a divider", () => {
+    open(paragraph());
+    insertAfter(editor, 0, { type: "horizontalRule" });
+    expect(blocks().map((b) => b.type)).toEqual(["horizontalRule", "paragraph"]);
+  });
+
+  it("keeps id and options between choice questions, and drops options otherwise", () => {
+    const options = [{ id: "a", label: "Yes" }];
+    open(question("q1", "Coming?", { kind: "single_choice", options }));
+    turnInto(editor, 0, { type: "question", kind: "checkboxes" });
+    expect(blocks()[0]!.attrs).toMatchObject({ id: "q1", kind: "checkboxes", options });
+    turnInto(editor, 0, { type: "question", kind: "number" });
+    expect(blocks()[0]!.attrs).toMatchObject({ id: "q1", kind: "number", options: [] });
+  });
+
+  it("turns text into a question and back", () => {
+    open(paragraph("Your name"));
+    turnInto(editor, 0, { type: "question", kind: "short_text" });
+    expect(blocks()[0]).toMatchObject({ type: "question", content: [{ text: "Your name" }] });
+    turnInto(editor, 0, { type: "heading", level: 2 });
+    expect(blocks()[0]).toMatchObject({ type: "heading", attrs: { level: 2 }, content: [{ text: "Your name" }] });
+  });
+
+  it("never leaves an empty document", () => {
+    open(question("q1", "Name"));
+    deleteBlock(editor, 0);
+    expect(blocks()).toEqual([{ type: "paragraph" }]);
+  });
+
+  it("reuses an empty line below a question", () => {
+    open(question("q1", "Name"), paragraph());
+    continueBelow(editor, 0);
+    expect(blocks()).toHaveLength(2);
+  });
+});
+
+describe("copy and paste", () => {
+  it("restores a question from its own HTML and ignores a broken one", () => {
+    open(question("q1", "Size", { kind: "single_choice", options: [{ id: "a", label: "S <b>" }] }));
+    const html = editor.getHTML();
+    editor.commands.setContent(html);
+    expect(blocks()[0]).toMatchObject({ type: "question", attrs: { id: "q1", options: [{ id: "a", label: "S <b>" }] } });
+    editor.commands.setContent('<div data-question="{nope">Text</div>');
+    expect(blocks()[0]!.type).toBe("paragraph");
+  });
+});
+
+describe("menu search", () => {
+  const labels = (query: string) => filterItems(query).map((i) => i.label);
+  it("finds blocks by label and keyword, best match first", () => {
+    expect(labels("")).toHaveLength(12);
+    expect(labels("text")[0]).toBe("Text");
+    expect(labels("multiple ch")).toEqual(["Multiple choice"]);
+    expect(labels("radio")).toEqual(["Multiple choice"]);
+    expect(labels("zzz")).toEqual([]);
+  });
+});
+
+describe("links", () => {
+  it("completes addresses and refuses unsafe ones", () => {
+    expect(normalizeLink("example.com/a")).toBe("https://example.com/a");
+    expect(normalizeLink("me@example.com")).toBe("mailto:me@example.com");
+    expect(normalizeLink("javascript:alert(1)")).toBeNull();
+    expect(normalizeLink("  ")).toBeNull();
+  });
+});
